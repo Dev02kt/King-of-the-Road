@@ -1,0 +1,42 @@
+plugins {
+  id 'java'
+  id 'org.springframework.boot' version '4.1.2'
+}
+
+group = 'com.mygame'
+version = '1.0.0'
+
+java {
+  toolchain {
+    languageVersion = JavaLanguageVersion.of(21)
+  }
+
+  sourceCompatibility = JavaVersion.VERSION_21
+  targetCompatibility = JavaVersion.VERSION_21
+}
+
+repositories {
+  mavenCentral()
+}
+
+
+dependencies {
+  // Spring Boot dependency management
+  implementation platform(
+    'org.springframework.boot:spring-boot-dependencies:4.1.2'
+  )
+
+  // HTTP functionality
+  implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+
+  // WebSocket functionality
+  implementation 'org.springframework.boot:spring-boot-starter-websocket'
+
+  // Testing
+  testImplementation 'org.springframework.boot:spring-boot-starter-test'
+}
+
+
+tasks.named('test') {
+  useJUnitPlatform()
+}

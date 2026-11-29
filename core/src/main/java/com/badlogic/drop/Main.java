@@ -47,6 +47,10 @@ public class Main implements ApplicationListener {
         redCar = new Sprite(redCarTexture);
         redCar.setSize(128, 128);
         viewport = new FitViewport(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+
+        BackendClient backend = new BackendClient();   // creates a new BackendClient object so we could call checkBackend (debugging)
+        backend.checkBackend();
+
     }
 
     @Override

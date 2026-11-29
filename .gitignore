@@ -141,6 +141,9 @@ www-test/
 /server/nbdist/
 /shared/nbdist/
 
+## SpringBoot
+backend/build/
+
 nbactions.xml
 nb-configuration.xml
 
