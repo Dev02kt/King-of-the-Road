@@ -12,7 +12,12 @@ dependencies {
   if(enableGraalNative == 'true') {
     implementation "io.github.berstanio:gdx-svmhelper-annotations:$graalHelperVersion"
   }
+
+  implementation "com.github.MrStahlfelge.gdx-websockets:core:$wsVersion"
+
 }
+
+
 
 jar {
   duplicatesStrategy = DuplicatesStrategy.EXCLUDE
