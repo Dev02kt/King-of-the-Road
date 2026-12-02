@@ -17,6 +17,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.badlogic.drop.multiplayer.MultiplayerClient;
 
 
 /** {@link com.badlogic.gdx.ApplicationListener} implementation shared by all platforms. */
@@ -36,6 +37,8 @@ public class Main implements ApplicationListener {
     private Texture road;
     private FitViewport viewport;
 
+    private MultiplayerClient multiplayerClient;
+
     @Override
     public void create() {
         redCarTexture = new Texture("red-car.png");
@@ -50,6 +53,9 @@ public class Main implements ApplicationListener {
 
         BackendClient backend = new BackendClient();   // creates a new BackendClient object so we could call checkBackend (debugging)
         backend.checkBackend();
+
+        multiplayerClient = new MultiplayerClient();  // starts the websocket connection with
+        multiplayerClient.connect();                  // the method defined in the multiplayer client
 
     }
 
