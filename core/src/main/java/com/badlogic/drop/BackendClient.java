@@ -1,5 +1,7 @@
 package com.badlogic.drop;
 
+import com.badlogic.drop.map.GameMap;
+import com.badlogic.drop.map.MapParser;
 import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Net;
@@ -9,6 +11,9 @@ public class BackendClient {
 
     private static final String BASE_URL = "http://localhost:8081";
 
+    public interface MapCallback{
+        void onMapReceived(GameMap map);
+    }
 
     public void checkBackend() {
 
@@ -42,6 +47,50 @@ public class BackendClient {
             @Override
             public void cancelled() {
                 Gdx.app.log("BackendClient", "Request cancelled");
+            }
+        });
+    }
+
+    public void requestMap(MapCallback callback){
+        HttpRequestBuilder requestBuilder = new HttpRequestBuilder();
+
+        Net.HttpRequest httpRequest = requestBuilder.newRequest().method(Net.HttpMethods.GET).url(BASE_URL + "/api/map").build();
+
+        Gdx.net.sendHttpRequest(httpRequest, new Net.HttpResponseListener(){
+
+            @Override
+            public void handleHttpResponse(Net.HttpResponse httpResponse){
+                int status = httpResponse.getStatus().getStatusCode();
+
+                if(status != 200){
+                   Gdx.app.error("BackendClient", "Map request failed: " + status);
+                   return;
+                }
+
+                String response = httpResponse.getResultAsString();
+
+                try{
+                    MapParser parser = new MapParser();
+                    GameMap map = parser.parseMap(response);
+
+                    Gdx.app.log("BackendClient", "MAP PARSED SUCCESSFULLY");
+
+                    Gdx.app.postRunnable(() -> {
+                        callback.onMapReceived(map);
+                    });
+                }catch(RuntimeException e){
+                    Gdx.app.error("BackendClient", "Map parsing failed", e);
+                }
+            }
+
+            @Override
+            public void failed(Throwable t){
+                Gdx.app.error("BackendClient", "Could not retrieve map", t);
+            }
+
+            @Override
+            public void cancelled(){
+                Gdx.app.log("BackendClient", "Map request cancelled");
             }
         });
     }
