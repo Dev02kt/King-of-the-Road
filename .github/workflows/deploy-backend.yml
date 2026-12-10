@@ -39,12 +39,12 @@ jobs:
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-region: us-east-1 # Change to your Elastic Beanstalk region
+          aws-region: us-east-2
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
-        # avoids plain JAR
+      # Avoids plain JAR
       - name: Upload JAR to S3 for CodePipeline
         run: |
-          JAR_FILE=$(ls backend/build/libs/*.jar | grep -v "plain" | head -n 1) 
-          aws s3 cp "$JAR_FILE" s3://your-codepipeline-artifact-bucket/king-of-the-road-backend.jar
+          JAR_FILE=$(ls backend/build/libs/*.jar | grep -v "plain" | head -n 1)
+          aws s3 cp "$JAR_FILE" s3://elasticbeanstalk-us-east-2-682411632397/king-of-the-road-backend.jar
