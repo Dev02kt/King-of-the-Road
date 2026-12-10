@@ -1,7 +1,9 @@
 name: Backend CI/CD
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - ci-backend-testing
 
 jobs:
   build:
@@ -22,3 +24,13 @@ jobs:
 
       - name: Build Spring Boot backend
         run: bash ./gradlew :backend:clean :backend:bootJar
+
+      - name: Run backend tests
+        run: bash ./gradlew :backend:test
+
+      - name: Upload backend JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: king-of-the-road-backend
+          path: backend/build/libs/*.jar
+          if-no-files-found: error
