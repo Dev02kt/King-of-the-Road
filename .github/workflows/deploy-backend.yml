@@ -36,6 +36,7 @@ jobs:
           path: backend/build/libs/*.jar
           if-no-files-found: error
 
+        # Configures access keys for communication with AWS
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
