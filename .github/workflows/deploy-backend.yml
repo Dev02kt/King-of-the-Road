@@ -6,6 +6,7 @@ on:
     branches:
       - ci-backend-testing
 
+# Defines the job for CI/CD
 jobs:
   build:
     runs-on: ubuntu-latest
