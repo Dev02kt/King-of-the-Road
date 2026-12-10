@@ -23,6 +23,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+        # Creates the backend JAR file
       - name: Build Spring Boot backend
         run: bash ./gradlew :backend:clean :backend:bootJar
 
