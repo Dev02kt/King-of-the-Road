@@ -14,4 +14,14 @@ public class HealthController {
     public String health() {
         return "Backend is running!";
     }
-}
+
+     @GetMapping("/")
+     public String home() {
+         return "King of the Road backend is running";
+     }
+
+     
+
+
+ }
+
