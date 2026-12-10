@@ -28,9 +28,22 @@ jobs:
       - name: Run backend tests
         run: bash ./gradlew :backend:test
 
-      - name: Upload backend JAR
+      - name: Upload backend JAR to GitHub (optional)
         uses: actions/upload-artifact@v4
         with:
           name: king-of-the-road-backend
           path: backend/build/libs/*.jar
           if-no-files-found: error
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: us-east-1 # Change to your Elastic Beanstalk region
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+        # avoids plain JAR
+      - name: Upload JAR to S3 for CodePipeline
+        run: |
+          JAR_FILE=$(ls backend/build/libs/*.jar | grep -v "plain" | head -n 1) 
+          aws s3 cp "$JAR_FILE" s3://your-codepipeline-artifact-bucket/king-of-the-road-backend.jar
