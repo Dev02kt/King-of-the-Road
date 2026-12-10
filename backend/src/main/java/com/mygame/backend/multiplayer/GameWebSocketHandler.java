@@ -45,6 +45,14 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
+        if ("CREATE_LOBBY".equals(message.getPayload())) {
+            // Players are registered by this same session ID when they connect.
+            Player player = players.get(session.getId());
+            if (player != null) {
+                System.out.println("Create Lobby requested by player " + player.getId());
+            }
+            return;
+        }
 
         System.out.println("Received: " + message.getPayload());
         session.sendMessage(new TextMessage("Test1 response"));

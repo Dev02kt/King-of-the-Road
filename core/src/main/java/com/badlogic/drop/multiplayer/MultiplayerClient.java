@@ -14,6 +14,17 @@ public class MultiplayerClient {
 
     private WebSocket socket;
 
+    public boolean requestCreateLobby() {
+        if (socket == null || !socket.isOpen()) {
+            Gdx.app.log("Multiplayer", "Create Lobby needs an open connection.");
+            return false;
+        }
+
+        // Spring identifies the sender from the connection carrying this message.
+        socket.send("CREATE_LOBBY");
+        return true;
+    }
+
     public void connect() {
 
         // creates a new websocket object
@@ -30,7 +41,7 @@ public class MultiplayerClient {
             public boolean onOpen(WebSocket webSocket) {
                 Gdx.app.log("Multiplayer: ", "Connected to server.");
 
-                socket.send("Test1");
+               // socket.send("Test1");
 
                 return false;
             }

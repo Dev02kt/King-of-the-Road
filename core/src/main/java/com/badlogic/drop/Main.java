@@ -3,6 +3,7 @@ package com.badlogic.drop;
 import com.badlogic.drop.map.RoadSegment;
 import com.badlogic.drop.map.RoadType;
 import com.badlogic.gdx.ApplicationListener;
+import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
 import com.badlogic.gdx.graphics.Color;
@@ -11,6 +12,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Sprite;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.drop.multiplayer.MultiplayerClient;
@@ -20,7 +22,7 @@ import com.badlogic.drop.map.MapRenderer;
 
 
 /** {@link com.badlogic.gdx.ApplicationListener} implementation shared by all platforms. */
-public class Main implements ApplicationListener {
+public class Main extends Game {
 
     private static final float VEHICLE_SIZE = 5f;
     private static final float NORMAL_SPEED = 15f;
@@ -44,6 +46,10 @@ public class Main implements ApplicationListener {
 
     private MultiplayerClient multiplayerClient;
 
+    public boolean requestCreateLobby() {
+        return multiplayerClient.requestCreateLobby();
+    }
+
     private int minX = 0;
     private int maxX = 0;
     private int minY = 0;
@@ -51,6 +57,8 @@ public class Main implements ApplicationListener {
 
     @Override
     public void create() {
+        setScreen(new MainMenuScreen(this));
+
         redCarTexture = new Texture("vehicles/red-car.png");
         background = new Texture("temporary/pixel_art_grass_field.png");
         road = new Texture("temporary/road.png");
@@ -88,25 +96,13 @@ public class Main implements ApplicationListener {
 
         viewport.update(width, height, false);
 
-        // Resize your application here. The parameters represent the new window size.
+        // Forward the new dimensions so the active screen can update its own viewport.
+        super.resize(width, height);
     }
 
     @Override
     public void render() {
-
-        int browserWidth = Gdx.graphics.getWidth();
-        int browserHeight = Gdx.graphics.getHeight();
-
-        if(vehicleSpawned){
-            input();
-            switchCamera();
-
-            if(!overviewMode){
-                updateCamera();
-            }
-        }
-        draw(browserWidth, browserHeight);
-
+        super.render();
     }
 
     private void testRoad(){
