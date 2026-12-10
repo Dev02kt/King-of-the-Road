@@ -17,7 +17,7 @@ public class HealthController {
 
      @GetMapping("/")
      public String home() {
-         return "King of the Road backend is running";
+         return "King of the Road backend is running\nCI/CD Pipeline is active";
      }
 
      
