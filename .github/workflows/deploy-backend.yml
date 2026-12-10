@@ -1,5 +1,6 @@
 name: Backend CI/CD
 
+# Defines the branch where the CD will occur
 on:
   push:
     branches:
