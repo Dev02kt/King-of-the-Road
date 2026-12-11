@@ -50,7 +50,8 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
             Player player = players.get(session.getId());
             if (player != null) {
                 System.out.println("Create Lobby requested by player " + player.getId());
-                player.setLeaderStatus(true);
+                player.setPartyStatus(true);
+                Lobby lobby = new Lobby(player);
             }
             return;
         }
