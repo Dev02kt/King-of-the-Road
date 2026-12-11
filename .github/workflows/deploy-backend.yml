@@ -52,4 +52,4 @@ jobs:
       - name: Upload JAR to S3 for CodePipeline
         run: |
           JAR_FILE=$(ls backend/build/libs/*.jar | grep -v "plain" | head -n 1)
-          aws s3 cp "$JAR_FILE" s3://elasticbeanstalk-us-east-2-682411632397/king-of-the-road-backend.jar
+          aws s3 cp "$JAR_FILE" s3://elasticbeanstalk-us-east-2-192216147898/king-of-the-road-backend.jar
