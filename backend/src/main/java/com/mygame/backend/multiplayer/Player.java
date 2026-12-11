@@ -28,4 +28,8 @@ public class Player {
         return partyLeader;
     }
 
+    public void setLeaderStatus(boolean status){
+        partyLeader = status;
+    }
+
 }

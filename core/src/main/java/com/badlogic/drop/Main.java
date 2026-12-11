@@ -57,6 +57,9 @@ public class Main extends Game {
 
     @Override
     public void create() {
+        multiplayerClient = new MultiplayerClient();  // starts the WebSocket connection with
+        multiplayerClient.connect();                  // the method defined in the multiplayer client
+
         setScreen(new MainMenuScreen(this));
 
         redCarTexture = new Texture("vehicles/red-car.png");
@@ -82,9 +85,6 @@ public class Main extends Game {
                 updateCamera();
             }
         });
-
-        multiplayerClient = new MultiplayerClient();  // starts the WebSocket connection with
-        multiplayerClient.connect();                  // the method defined in the multiplayer client
 
     }
 

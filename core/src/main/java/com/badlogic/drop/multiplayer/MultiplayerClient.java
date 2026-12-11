@@ -21,6 +21,7 @@ public class MultiplayerClient {
         }
 
         // Spring identifies the sender from the connection carrying this message.
+        // Brainstorm a method to possibly send a JSON file through the socket.send()
         socket.send("CREATE_LOBBY");
         return true;
     }

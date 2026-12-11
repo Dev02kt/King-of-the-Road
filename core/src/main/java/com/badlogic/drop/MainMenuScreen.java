@@ -60,20 +60,20 @@ public class MainMenuScreen extends ScreenAdapter {
         title.setScaling(Scaling.fit);
 
         // A fill parent table keeps its rows centered within the stage.
-        Table table = new Table(); 
+        Table table = new Table();
         table.setFillParent(true);
         table.add(title).colspan(2).minSize(0f).prefSize(512f).padBottom(12f);
         table.row();
-        
+
         // creates new button and sets it so when its pressed
         // it will take the user to the lobby screen
         TextButton createLobby = new TextButton("Create Lobby", buttonStyle);
-        
+
 
 
         TextButton joinLobby = new TextButton("Join Lobby", buttonStyle);
-        
-        
+
+
         createLobby.getLabel().setFontScale(1.5f);
         joinLobby.getLabel().setFontScale(1.5f);
 
@@ -84,6 +84,7 @@ public class MainMenuScreen extends ScreenAdapter {
         public void clicked(InputEvent event, float x, float y) {
             if (game.requestCreateLobby()) {
                 game.setScreen(new LobbyScreen(game));
+                
             }
         }
         });
