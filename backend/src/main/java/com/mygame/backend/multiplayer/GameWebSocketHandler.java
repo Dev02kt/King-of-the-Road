@@ -4,8 +4,10 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.socket.WebSocketSession;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -15,6 +17,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class GameWebSocketHandler extends TextWebSocketHandler {
 
     private final Map<String, Player> players = new ConcurrentHashMap<>();
+    private LobbyManager lobbyManager = new LobbyManager();
+    private final JsonMapper mapper = JsonMapper.builder().build();
 
     // a websocket session represents an established connection
     // (if someone opens two tabs, that's two sessions, so two players here is two sessions)
@@ -43,6 +47,7 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
     }
 
 
+    // This is the big boy method. This takes care of most things once the button event has been clicked
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
         if ("CREATE_LOBBY".equals(message.getPayload())) {
@@ -52,12 +57,26 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
                 System.out.println("Create Lobby requested by player " + player.getId());
                 player.setPartyStatus(true);
                 Lobby lobby = new Lobby(player);
+                if(lobbyManager.addLobby(lobby)){
+                    Map<String, Object> response = new HashMap<>();
+
+                    response.put("type", "LOBBY_CREATED");
+                    response.put("lobbyCode", lobby.getLobbyCode());
+                    response.put("maxPlayers", 4);
+                    response.put("currentPlayers", lobby.getPlayerCount());
+
+                    // Convert the response map to a JSON string
+                    String json = mapper.writeValueAsString(response);
+
+                    // Send the JSON response back to the client
+                    session.sendMessage(new TextMessage(json));
+
+                }
+
             }
             return;
         }
 
-        System.out.println("Received: " + message.getPayload());
-        session.sendMessage(new TextMessage("Test1 response"));
     }
 
 

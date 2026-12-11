@@ -5,6 +5,7 @@ import com.github.czyzby.websocket.WebSocket;
 import com.github.czyzby.websocket.WebSocketAdapter;
 import com.github.czyzby.websocket.WebSocketListener;
 import com.github.czyzby.websocket.WebSockets;
+import com.badlogic.gdx.utils.Json;
 
 // HANDLES NETWORKING FROM PLAYER'S SIDE
 // this class connects the browser to the server
@@ -51,6 +52,15 @@ public class MultiplayerClient {
             @Override
             public boolean onMessage(WebSocket webSocket, String packet) {
                 Gdx.app.log("Multiplayer: ", "Received: " + packet);
+                
+                Json json = new Json();
+                
+                // deserialize the JSON string into a LobbyCreatedResponse object
+                LobbyCreatedResponse response = json.fromJson(LobbyCreatedResponse.class, packet);
+
+                Gdx.app.log("Multiplayer: ", "Lobby code: " + response.lobbyCode);
+                
+
                 return false;
             }
 

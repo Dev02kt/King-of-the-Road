@@ -8,6 +8,7 @@ public class Lobby {
     private int timer = 10;
     private ArrayList<Player> lobbyPlayers = new ArrayList<Player>();
     int currentPlayerCount = 0;
+    boolean isActive = false;
 
     private int generateLobbyCode(){
         Random rand = new Random();
@@ -20,6 +21,7 @@ public class Lobby {
 
     public Lobby(Player partyLeader){
         lobbyCode = generateLobbyCode();
+        isActive = true;
         lobbyPlayers.add(partyLeader);
         currentPlayerCount++;
     }
@@ -40,6 +42,14 @@ public class Lobby {
 
     public int getLobbyCode(){
         return lobbyCode;
+    }
+
+    public boolean getLobbyStatus(){
+        return isActive;
+    }
+
+    public int getPlayerCount(){
+        return currentPlayerCount;
     }
 
 }
