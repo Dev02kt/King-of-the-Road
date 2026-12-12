@@ -5,7 +5,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
 public class MapRenderer {
 
-    private static final float OBSTACLE_SIZE = 10f;
+    private static final float OBSTACLE_SIZE = Obstacle.SIZE;
 
     // Road textures
     private Texture vertical;
@@ -36,7 +36,7 @@ public class MapRenderer {
         // Initialize obstacle textures
         cone = new Texture("environment/CONE.png");
         crate = new Texture("environment/CRATE.png");
-        orangeThing = new Texture("environment/ORANGE_THING.png");
+        orangeThing = new Texture("environment/DRUM.png");
         tires = new Texture("environment/TIRES.png");
         barricade = new Texture("environment/BARRICADE.png");
         oilSpill = new Texture("environment/OIL_SPILL.png");
@@ -96,6 +96,11 @@ public class MapRenderer {
         // Render obstacles
         for(Obstacle obstacle : map.getObstacles()){
 
+            // Skip obstacles a car has already smashed
+            if(!obstacle.isActive()){
+                continue;
+            }
+
             float obstacleX = obstacle.getX() - OBSTACLE_SIZE / 2f;
             float obstacleY = obstacle.getY() - OBSTACLE_SIZE / 2f;
 
@@ -111,7 +116,7 @@ public class MapRenderer {
                         OBSTACLE_SIZE, OBSTACLE_SIZE);
                     break;
 
-                case ORANGE_THING:
+                case DRUM:
                     spriteBatch.draw(orangeThing, obstacleX, obstacleY,
                         OBSTACLE_SIZE, OBSTACLE_SIZE);
                     break;

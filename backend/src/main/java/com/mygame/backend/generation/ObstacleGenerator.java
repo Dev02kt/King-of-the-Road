@@ -17,7 +17,7 @@ public class ObstacleGenerator {
             Different Types:
             CONE
             CRATE
-            ORANGE_THING
+            DRUM
             TIRES
             BARRICADE
             OIL_SPILL
@@ -34,7 +34,7 @@ public class ObstacleGenerator {
                 return ObstacleType.CRATE;
 
             case 2:
-                return ObstacleType.ORANGE_THING;
+                return ObstacleType.DRUM;
 
             case 3:
                 return ObstacleType.TIRES;
