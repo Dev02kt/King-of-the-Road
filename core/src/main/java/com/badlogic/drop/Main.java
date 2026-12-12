@@ -46,8 +46,12 @@ public class Main extends Game {
 
     private MultiplayerClient multiplayerClient;
 
-    public boolean requestCreateLobby() {
-        return multiplayerClient.requestCreateLobby();
+    public void requestCreateLobby(MultiplayerClient.LobbyListener listener) {
+        multiplayerClient.requestCreateLobby(listener);
+    }
+
+    public void requestJoinLobby(String code, MultiplayerClient.LobbyListener listener) {
+        multiplayerClient.requestJoinLobby(code, listener);
     }
 
     private int minX = 0;
@@ -57,8 +61,12 @@ public class Main extends Game {
 
     @Override
     public void create() {
-        multiplayerClient = new MultiplayerClient();  // starts the WebSocket connection with
-        multiplayerClient.connect();                  // the method defined in the multiplayer client
+        multiplayerClient = new MultiplayerClient(room -> {
+            if (getScreen() instanceof LobbyScreen) {
+                ((LobbyScreen)getScreen()).updateRoster(room);
+            }
+        });
+        multiplayerClient.connect();
 
         setScreen(new MainMenuScreen(this));
 

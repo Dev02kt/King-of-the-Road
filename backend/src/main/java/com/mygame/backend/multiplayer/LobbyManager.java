@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class LobbyManager {
 
     // ConcurrentHashMap > HashMap as it is thread safe
-    ConcurrentHashMap<Integer, Lobby> lobbies = new ConcurrentHashMap<Integer, Lobby>();
+    private final ConcurrentHashMap<Integer, Lobby> lobbies = new ConcurrentHashMap<Integer, Lobby>();
 
     public LobbyManager(){
 
@@ -21,7 +21,11 @@ public class LobbyManager {
         return false;
     }
 
-    // Method that removed a lobby
+    public Lobby findLobby(int code) {
+        return lobbies.get(code);
+    }
+
+    // Remove only this instance if a code is later reused.
     public boolean removeLobby(Lobby lobby){
         return lobbies.remove(lobby.getLobbyCode(), lobby);
     }

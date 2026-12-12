@@ -1,4 +1,4 @@
-    package com.mygame.backend.multiplayer;
+package com.mygame.backend.multiplayer;
 
 import org.springframework.web.socket.WebSocketSession;
 
@@ -6,8 +6,8 @@ public class Player {
 
     private final String id;
     private final WebSocketSession session;
-    private boolean partyLeader = false;
-    //private final String playerName;           This is for when cognito happens
+    // Membership changes and socket closure are serialized on this player.
+    private Lobby lobby;
 
     public Player(WebSocketSession session) {
         this.session = session;
@@ -24,12 +24,11 @@ public class Player {
         return session;
     }
 
-    public boolean isPartyLeader(){
-        return partyLeader;
+    public Lobby getLobby() {
+        return lobby;
     }
 
-    public void setPartyStatus(boolean status){
-        partyLeader = status;
+    public void setLobby(Lobby lobby) {
+        this.lobby = lobby;
     }
-
 }

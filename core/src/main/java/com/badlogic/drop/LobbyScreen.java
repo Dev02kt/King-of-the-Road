@@ -1,5 +1,6 @@
 package com.badlogic.drop;
 
+import com.badlogic.drop.multiplayer.LobbyCreatedResponse;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
@@ -17,6 +18,8 @@ import com.badlogic.gdx.utils.viewport.ExtendViewport;
 
 public class LobbyScreen extends ScreenAdapter{
     private final Stage stage;
+    private final Table players = new Table();
+    private final Label.LabelStyle textStyle;
 
     private final Texture grass;
     private final Texture panelTexture;
@@ -38,7 +41,7 @@ public class LobbyScreen extends ScreenAdapter{
         return texture;
     }
     
-    public LobbyScreen(Main game){               
+    public LobbyScreen(LobbyCreatedResponse lobby) {
         // Scale the whole layout together and use extra space on wide or tall screens.
         stage = new Stage(new ExtendViewport(400f, 400f));
 
@@ -60,32 +63,24 @@ public class LobbyScreen extends ScreenAdapter{
         Table panel = new Table();
         panel.setBackground(new TextureRegionDrawable(panelTexture));
         panel.pad(16f);
-        // Give the code, roster, and countdown an equal share of the panel height.
+        // Give the code, roster, and waiting status an equal share of the panel height.
         panel.defaults().expandY().uniformY();
 
         font = new BitmapFont();
-        Label.LabelStyle textStyle = new Label.LabelStyle(font, Color.BLACK);
+        textStyle = new Label.LabelStyle(font, Color.BLACK);
 
-        // Dashes reserve a visible spot for the code until lobby creation is connected.
-        Label code = new Label("Lobby code: ------", textStyle);
+        // The menu opens this screen after the server confirms the lobby code and membership.
+        Label code = new Label("Lobby code: " + lobby.getLobbyCode(), textStyle);
         code.setFontScale(1.5f);
         panel.add(code);
         panel.row();
 
-        // Sample rows show where each player's name and the leader designation will appear.
-        Table players = new Table();
-        // The placeholder count matches the two sample players in this four-player lobby.
-        players.add(new Label("Connected players (2/4)", textStyle)).colspan(2).left().padBottom(8f);
-        players.row();
-        players.add(new Label("Player 1", textStyle)).expandX().left().padBottom(6f);
-        players.add(new Label("Party leader", textStyle)).right().padBottom(6f);
-        players.row();
-        players.add(new Label("Player 2", textStyle)).left();
-        panel.add(players).width(240f);
+        updateRoster(lobby);
+        panel.add(players).growX();
         panel.row();
 
-        // Show the starting value until the lobby supplies a live countdown.
-        panel.add(new Label("Race starts in: 10 seconds", textStyle));
+        // The server has not started a race countdown when it creates the room.
+        panel.add(new Label("Waiting for players", textStyle));
 
         // expand() gives the cell the whole stage. fill(0.85f, 0.85f) uses 85%
         // of each dimension, leaving a centered panel with equal margins on opposite sides.
@@ -95,9 +90,31 @@ public class LobbyScreen extends ScreenAdapter{
         stage.addActor(layout);
     }
 
+    public void updateRoster(LobbyCreatedResponse lobby) {
+        // Refresh just the rows so join and disconnect messages preserve the waiting-room screen.
+        players.clearChildren();
+        players.add(new Label("Connected players (" + lobby.getCurrentPlayerCount() + "/"
+            + lobby.getMaxPlayers() + ")", textStyle)).colspan(2).left().padBottom(8f);
+        players.row();
+        for (LobbyCreatedResponse.Member member : lobby.getPlayers()) {
+            Label name = new Label(member.name + (member.isYou ? " (You)" : ""), textStyle);
+            name.setWrap(true);
+            players.add(name).growX().minWidth(0f).padRight(6f);
+            players.add(new Label(member.partyLeader ? "Party leader" : "", textStyle)).right();
+            players.row();
+        }
+    }
+
+    @Override
+    public void show() {
+        Gdx.input.setInputProcessor(stage);
+    }
+
     @Override
     public void render(float delta) {
         ScreenUtils.clear(Color.BLACK);
+        // Restore the UI viewport after the map renderer uses its own viewport.
+        stage.getViewport().apply();
         stage.draw();
     }
 

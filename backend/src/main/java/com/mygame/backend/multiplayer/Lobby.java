@@ -1,55 +1,47 @@
 package com.mygame.backend.multiplayer;
 
 import java.util.ArrayList;
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.List;
 
 public class Lobby {
+    public static final int MAX_PLAYERS = 4;
     private final int lobbyCode;
     private int timer = 10;
-    private ArrayList<Player> lobbyPlayers = new ArrayList<Player>();
-    int currentPlayerCount = 0;
-    boolean isActive = false;
+    // Join order determines who inherits leadership when the first member leaves.
+    private final List<Player> lobbyPlayers = new ArrayList<>();
 
-    private int generateLobbyCode(){
-        Random rand = new Random();
-        return rand.nextInt(999999 - 100000) + 1;
-    }
-
-    private void startGame(){
-
-    }
-
-    public Lobby(Player partyLeader){
-        lobbyCode = generateLobbyCode();
-        isActive = true;
+    public Lobby(Player partyLeader) {
+        lobbyCode = ThreadLocalRandom.current().nextInt(100_000, 1_000_000);
         lobbyPlayers.add(partyLeader);
-        currentPlayerCount++;
     }
 
-    public void playerJoin(Player newPlayer){
-        if(lobbyPlayers.size() < 4){
-            lobbyPlayers.add(newPlayer);
-            currentPlayerCount++;
-            return;
+    public synchronized boolean playerJoin(Player player) {
+        // Capacity and insertion must be checked together when two sessions request the last slot.
+        if (lobbyPlayers.isEmpty() || lobbyPlayers.size() >= MAX_PLAYERS || lobbyPlayers.contains(player)) {
+            return false;
         }
-
-        // Still determining this
+        return lobbyPlayers.add(player);
     }
 
-    public void playerLeave(){
+    public synchronized void playerLeave(Player player) {
+        lobbyPlayers.remove(player);
+    }
 
+    public synchronized List<Player> getPlayers() {
+        return List.copyOf(lobbyPlayers);
     }
 
     public int getLobbyCode(){
         return lobbyCode;
     }
 
-    public boolean getLobbyStatus(){
-        return isActive;
+    public synchronized boolean getLobbyStatus(){
+        return !lobbyPlayers.isEmpty();
     }
 
-    public int getPlayerCount(){
-        return currentPlayerCount;
+    public synchronized int getPlayerCount(){
+        return lobbyPlayers.size();
     }
 
 }
