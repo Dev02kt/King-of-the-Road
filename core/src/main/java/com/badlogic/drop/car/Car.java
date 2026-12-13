@@ -29,7 +29,7 @@ import java.util.List;
  *    in the direction of "heading". That's it - no physics engine needed.
  *
  * All the numbers in the TUNING block are guesses meant to be played with.
- * Map scale for reference: one road tile is 50 units, the road itself is about 25 units wide,
+ * Map scale for reference: one road tile is 125 units, the road itself is about 62 units wide,
  * obstacles are 10 units, and the follow camera shows 200 x 120 units.
  */
 public class Car {
@@ -51,7 +51,7 @@ public class Car {
     private static final float SPEED_RAMP_PER_SECOND = 0.25f; // top speed grows by this much every second
     private static final float MAX_SPEED_RAMP = 40f;          // ...but never by more than this
 
-    private static final int STARTING_GAS_TANKS = 3;          // "hearts" from the README
+    private static final int STARTING_GAS_TANKS = 5;          // "hearts" from the README
     private static final float INVULNERABLE_TIME = 1.5f;      // seconds of no damage (car flashes) after a hit
     private static final float EXPLOSION_SIZE = 36f;
     private static final float BOUNCE_BACK = 0.3f;            // after a hit, the car is thrown back at 30% of its speed
@@ -60,11 +60,14 @@ public class Car {
     private static final float OIL_SPIN_SPEED = 360f;         // degrees per second the car spins while sliding
     private static final float OIL_COOLDOWN = 1.75f;          // after hitting oil, ignore oil for this long (no endless spin-outs)
 
+    // how efficient the car is when not off the road: 1.0 not effected, anything less is penalizes
+    private static final float OFF_ROAD_MULTIPLIER = 0.4f;
+
     // The hitbox is a circle a bit smaller than the sprite, because red-car.png has transparent padding.
     private static final float HITBOX_RADIUS = SIZE * 0.35f;
 
-    // red-car.png is drawn with its nose pointing DOWN the screen. libGDX's 0 degrees points RIGHT,
-    // so the sprite has to be turned an extra 90 degrees to line up with the heading.
+    // red-car.png is drawn with its nose pointing UP the screen. libGDX's 0 degrees points RIGHT,
+    // so the sprite has to be turned back 90 degrees to line up with the heading.
     // If the car ever looks like it is driving backwards or sideways, this is the number to change.
     private static final float SPRITE_ROTATION_OFFSET = -90f; 
     // ----------------------------------------
@@ -87,6 +90,19 @@ public class Car {
     private float slideTimer = 0f;
     private float oilCooldown = 0f;
 
+    private boolean onRoad = true;
+
+    private float trackPercentage = 0f;
+
+    // Who hears about hits, oil and the explosion (for example CarSounds). Can be null.
+    private CarListener listener;
+
+    // What the driver is doing right now, so other code (like sound) can react to it
+    private boolean accelerating;
+    private boolean braking;
+    private boolean reversing;
+    private int steering;   // 1 = left, -1 = right, 0 = straight
+
     // Reused every frame so we are not creating garbage 60 times a second.
     private final Circle hitbox = new Circle();
     private final Rectangle obstacleBounds = new Rectangle();
@@ -97,6 +113,7 @@ public class Car {
         
         car_font = new BitmapFont();
         car_font.getData().setScale(0.4f);
+        car_font.setUseIntegerPositions(false); // so the text shouldnt jitter
 
         sprite = new Sprite(texture);
         sprite.setSize(SIZE, SIZE);
@@ -117,6 +134,12 @@ public class Car {
         oilCooldown = 0f;
         sprite.setColor(Color.WHITE);
         syncSprite();
+        onRoad = true;
+        accelerating = false;
+        braking = false;
+        reversing = false;
+        steering = 0;
+        trackPercentage = 0f;
     }
 
     /** Call once per frame, BEFORE checkCollisions. delta = seconds since the last frame. */
@@ -151,8 +174,17 @@ public class Car {
         boolean right = Gdx.input.isKeyPressed(Keys.D) || Gdx.input.isKeyPressed(Keys.RIGHT);
         boolean boost = Gdx.input.isKeyPressed(Keys.SHIFT_LEFT);
 
+        // Gas wins over the brake, matching the if/else below
+        accelerating = gas;
+        braking = !gas && brake && speed > 0f;
+        reversing = !gas && brake && speed <= 0f;
+
         float ramp = Math.min(elapsed * SPEED_RAMP_PER_SECOND, MAX_SPEED_RAMP);
         float topSpeed = (boost ? BOOST_MAX_SPEED : MAX_SPEED) + ramp;
+
+        // apply the off-road peanalty
+        float efficiency = onRoad ? 1f : OFF_ROAD_MULTIPLIER;
+        topSpeed *= efficiency;
 
         // ---- Speed ----
         if (gas) {
@@ -176,12 +208,14 @@ public class Car {
         // ---- Steering ----
         if (slideTimer > 0f) {
             heading += OIL_SPIN_SPEED * delta;   // spinning out on oil, no control
+            steering = 0;
             return;
         }
 
         int steer = 0;
         if (left) steer += 1;     // counter-clockwise
         if (right) steer -= 1;    // clockwise
+        steering = steer;
 
         // Turning depends on speed: a parked car can't turn, and when reversing the
         // sign flips so the car turns the way a real car does in reverse.
@@ -216,6 +250,7 @@ public class Car {
                 oilCooldown = OIL_COOLDOWN;
                 speed *= OIL_SPEED_KEPT;
                 Gdx.app.log("Car", "Hit oil - sliding!");
+                if (listener != null) listener.onOilSlide();
             }
             return;
         }
@@ -227,6 +262,7 @@ public class Car {
         invulnerableTimer = INVULNERABLE_TIME;
         speed = -speed * BOUNCE_BACK;   // knocked backwards
         obstacle.deactivate();          // smashed: it disappears so you can't hit it twice
+        if (listener != null) listener.onObstacleHit(obstacle.getType());
 
         Gdx.app.log("Car", "Hit " + obstacle.getType() + ", gas tanks left: " + gasTanks);
 
@@ -234,7 +270,24 @@ public class Car {
             speed = 0f;
             sprite.setColor(Color.DARK_GRAY);   // stand-in for an explosion
             Gdx.app.log("Car", "Out of gas tanks - car destroyed!");
+            if (listener != null) listener.onDestroyed();
         }
+    }
+
+    public boolean isOnRoad() {
+        return onRoad;
+    }
+
+    public void setOnRoad(boolean onRoad) {
+        this.onRoad = onRoad;
+    }
+
+    public float getTrackPercentage() {
+        return trackPercentage;
+    }
+
+    public void setTrackPercentage(float percentage) {
+        this.trackPercentage = percentage;
     }
 
     // could be used for debugging and maybe use it for displaying the vehicle speed
@@ -257,6 +310,8 @@ public class Car {
         //drawText(batch, 15, 15, "Speed: " + (int) speed);
         drawText(batch, 15, 15, "X: " + MathUtils.round(this.x));
         drawText(batch, 15, 10, "Y: " + MathUtils.round(this.y));
+        drawText(batch, 15, 5, "On Road: " + onRoad);
+        drawText(batch, -20, 0, "Progress: " + MathUtils.round(trackPercentage) + "%");
 
         // While invulnerable, blink: skip drawing on every other tenth of a second.
         if (invulnerableTimer > 0f && ((int) (invulnerableTimer * 10f)) % 2 == 0) 
@@ -304,4 +359,17 @@ public class Car {
     public int getMaxGasTanks() { return STARTING_GAS_TANKS; }
     public int getGasTanks()    { return gasTanks; }
     public boolean isDestroyed() { return gasTanks <= 0; }
+
+    public boolean isAccelerating() { return accelerating; }
+    public boolean isBraking()      { return braking; }
+    public boolean isReversing()    { return reversing; }
+    public int getSteering()        { return steering; }
+    public boolean isSliding()      { return slideTimer > 0f; }
+
+    public void setListener(CarListener listener) { this.listener = listener; }
+
+    /** Frees the font this car created. The textures are owned by Main, so they are disposed there. */
+    public void dispose() {
+        car_font.dispose();
+    }
 }

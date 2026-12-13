@@ -2,6 +2,8 @@ package com.badlogic.drop.map;
 
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.MathUtils;
+import java.util.EnumMap;
 
 public class MapRenderer {
 
@@ -22,6 +24,7 @@ public class MapRenderer {
     private Texture tires;
     private Texture barricade;
     private Texture oilSpill;
+    private final EnumMap<RoadType, RoadMask> roadMasks = new EnumMap<>(RoadType.class);
 
     public MapRenderer(){
 
@@ -33,6 +36,13 @@ public class MapRenderer {
         downRight = new Texture("environment/DOWN_RIGHT.png");
         downLeft = new Texture("environment/DOWN_LEFT.png");
 
+        for (RoadType type : RoadType.values()) {
+            roadMasks.put(
+                type,
+                new RoadMask("environment/" + type.name() + ".png")
+            );
+        }        
+    
         // Initialize obstacle textures
         cone = new Texture("environment/CONE.png");
         crate = new Texture("environment/CRATE.png");
@@ -40,6 +50,37 @@ public class MapRenderer {
         tires = new Texture("environment/TIRES.png");
         barricade = new Texture("environment/BARRICADE.png");
         oilSpill = new Texture("environment/OIL_SPILL.png");
+    }
+
+    public boolean isOnRoad(GameMap map, float x, float y) {
+
+        int squareSize = map.getSquareSize();
+
+        // Find the grid coordinates underneath the car.
+        int tileX = MathUtils.floor(x / squareSize);
+        int tileY = MathUtils.floor(y / squareSize);
+
+        // Find the car's position within that tile.
+        float localX = x - tileX * squareSize;
+        float localY = y - tileY * squareSize;
+
+        // Find the road segment underneath the car.
+        for (RoadSegment segment : map.getRoads()) {
+
+            if (segment.getX() == tileX &&
+                segment.getY() == tileY) {
+
+                RoadMask mask = roadMasks.get(segment.getType());
+
+                if (mask != null &&
+                    mask.isOnRoad(localX, localY, squareSize)) {
+                    return true;
+                }
+            }
+        }
+
+        // No road underneath the car.
+        return false;
     }
 
     public void render(SpriteBatch spriteBatch, GameMap map){
@@ -159,5 +200,11 @@ public class MapRenderer {
         tires.dispose();
         barricade.dispose();
         oilSpill.dispose();
+
+        for (RoadMask mask : roadMasks.values()) {
+            mask.dispose();
+        }
+        roadMasks.clear();
+        
     }
 }

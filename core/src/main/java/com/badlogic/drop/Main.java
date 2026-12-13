@@ -2,6 +2,10 @@ package com.badlogic.drop;
 
 import java.security.PrivateKey;
 
+import com.badlogic.drop.audio.AudioManager;
+import com.badlogic.drop.audio.CarSounds;
+import com.badlogic.drop.audio.MusicTrack;
+import com.badlogic.drop.audio.Sfx;
 import com.badlogic.drop.car.Car;
 import com.badlogic.drop.car.GasTankBar;
 import com.badlogic.drop.map.RoadSegment;
@@ -9,6 +13,7 @@ import com.badlogic.drop.map.RoadType;
 import com.badlogic.drop.ui.CountdownLight;
 import com.badlogic.drop.map.GameMap;
 import com.badlogic.drop.map.MapRenderer;
+import com.badlogic.drop.map.TrackProgress;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import com.badlogic.gdx.ApplicationListener;
 import com.badlogic.gdx.Gdx;
@@ -24,6 +29,7 @@ import com.badlogic.drop.multiplayer.MultiplayerClient;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.InputAdapter;
 
 /** {@link com.badlogic.gdx.ApplicationListener} implementation shared by all platforms. */
 public class Main implements ApplicationListener {
@@ -41,9 +47,9 @@ public class Main implements ApplicationListener {
     // an ExtendViewport
     private SpriteBatch spriteBatch;
     private Car playerCar;
+    private final TrackProgress trackProgress = new TrackProgress();
     private Texture redCarTexture;
     private Texture background;
-    private Texture road;
     private Texture gasTankIcon;
     private Texture explosionSheet;
     private OrthographicCamera camera;
@@ -60,6 +66,9 @@ public class Main implements ApplicationListener {
 
     private MultiplayerClient multiplayerClient;
 
+    private AudioManager audio;      // owns all music and sound effects
+    private CarSounds carSounds;     // engine, screech, reverse beep, hits for the player's car
+
     private int minX = 0;
     private int maxX = 0;
     private int minY = 0;
@@ -71,7 +80,6 @@ public class Main implements ApplicationListener {
         gasTankIcon = new Texture("ui/gas-tank.png");
         explosionSheet = new Texture("effects/explosion.png");
         background = new Texture("temporary/pixel_art_grass_field.png");
-        road = new Texture("temporary/road.png");
         countdownSheet = new Texture("ui/countdown-light.png");
         countdownLight = new CountdownLight(countdownSheet);
         hudViewport = new ScreenViewport();
@@ -95,8 +103,11 @@ public class Main implements ApplicationListener {
 
         // The Car class owns the Sprite (so it can rotate it), plus speed, steering and collisions
         gasTankBar = new GasTankBar(gasTankIcon);
-        explosionAnimation = new Animation<>(0.07f, explosionFrames);
         playerCar = new Car(redCarTexture, gasTankBar, explosionAnimation);
+
+        audio = new AudioManager();
+        audio.preloadSounds();   // the browser decodes in the background; start now so it's done before the first sound
+        carSounds = new CarSounds(audio, playerCar);
 
 
         viewport = new FitViewport(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
@@ -115,6 +126,20 @@ public class Main implements ApplicationListener {
 
         multiplayerClient = new MultiplayerClient();  // starts the WebSocket connection with
         multiplayerClient.connect();                  // the method defined in the multiplayer client
+
+        // zooming in/out with scroll wheel
+        Gdx.input.setInputProcessor(new InputAdapter() {
+            @Override
+            public boolean scrolled(float amountX, float amountY) {
+                if (camera == null) {
+                    return false;
+                }
+                camera.zoom += amountY * 0.1f;
+                camera.zoom = MathUtils.clamp(camera.zoom, 0.5f, 3f);
+                camera.update();
+                return true;
+            }
+        });
 
     }
 
@@ -137,16 +162,48 @@ public class Main implements ApplicationListener {
         int browserWidth = Gdx.graphics.getWidth();
         int browserHeight = Gdx.graphics.getHeight();
 
+        audio.update(Gdx.graphics.getDeltaTime());
+
         if(vehicleSpawned){
             float delta = Math.min(Gdx.graphics.getDeltaTime(), MAX_FRAME_DELTA);
 
             // The countdown always ticks; the car only moves once the light turns green
+            int stageBefore = countdownLight.getStage();
             countdownLight.update(delta);
+            playCountdownSound(stageBefore, countdownLight.getStage());
 
             if(countdownLight.isRaceStarted()){
+                audio.playMusic(MusicTrack.RACE);   // starts on green; repeat calls do nothing
+
                 // 1. Read keys and move the car   2. React to anything it now overlaps
                 playerCar.update(delta);
+                carSounds.update(delta);
+
+                // on road detection 
+                playerCar.setOnRoad(
+                    mapRenderer.isOnRoad(
+                        currentMap,
+                        playerCar.getCenterX(),
+                        playerCar.getCenterY()
+                    )
+                );
                 playerCar.checkCollisions(currentMap.getObstacles());
+
+                // track progress
+                trackProgress.update(
+                    currentMap,
+                    playerCar.getCenterX(),
+                    playerCar.getCenterY(),
+                    playerCar.isOnRoad()
+                );
+
+                playerCar.setTrackPercentage(
+                    trackProgress.getPercentage()
+                );
+
+                playerCar.checkCollisions(
+                    currentMap.getObstacles()
+                );
             }
 
             switchCamera();
@@ -233,6 +290,8 @@ public class Main implements ApplicationListener {
 
                 playerCar.spawn(spawnX, spawnY, headingTowardNextSegment(i));
 
+                trackProgress.reset(currentMap, i);
+
                 vehicleSpawned = true;
                 return;
             }
@@ -305,9 +364,7 @@ public class Main implements ApplicationListener {
     }
     // todo: publish g
     private void updateCamera(){
-
         camera.position.set(playerCar.getCenterX(), playerCar.getCenterY(), 0);
-
         camera.update();
     }
 
@@ -352,14 +409,37 @@ public class Main implements ApplicationListener {
         spriteBatch.end();
     }
 
+    // countdown_beep.mp3 is about 0.38 seconds long (16 MP3 frames at 48 kHz) and stops abruptly,
+    // which pops. It is faded to silence just before its end instead. If the file is replaced,
+    // these must change: the fade has to finish before the sound itself ends.
+    private static final float BEEP_FADE_START = 0.28f;    // seconds into the beep
+    private static final float BEEP_FADE_LENGTH = 0.08f;   // seconds the fade takes
+
+    // Beep each time a red light comes on, and a BOOOP when it turns green
+    private void playCountdownSound(int stageBefore, int stageNow){
+        if(stageNow == stageBefore){
+            return;
+        }
+
+        if(stageNow == CountdownLight.GREEN_STAGE){
+            audio.playExact(Sfx.COUNTDOWN_GO);
+        }
+        else if(stageNow > 0){
+            audio.playWithFadeOut(Sfx.COUNTDOWN_BEEP, BEEP_FADE_START, BEEP_FADE_LENGTH);
+        }
+    }
+
     @Override
     public void pause() {
         // Invoked when your application is paused.
+        carSounds.pause();
+        audio.pause();
     }
 
     @Override
     public void resume() {
         // Invoked when your application is resumed after pause.
+        audio.resume();
     }
 
     @Override
@@ -371,6 +451,7 @@ public class Main implements ApplicationListener {
         gasTankIcon.dispose();
         explosionSheet.dispose();
         background.dispose();
-        road.dispose();
+        playerCar.dispose();
+        audio.dispose();
     }
 }
