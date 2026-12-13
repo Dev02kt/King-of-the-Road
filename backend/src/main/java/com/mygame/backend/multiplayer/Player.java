@@ -6,6 +6,8 @@ public class Player {
 
     private final String id;
     private final WebSocketSession session;
+    // Membership changes and socket closure are serialized on this player.
+    private Lobby lobby;
 
     public Player(WebSocketSession session) {
         this.session = session;
@@ -22,4 +24,11 @@ public class Player {
         return session;
     }
 
+    public Lobby getLobby() {
+        return lobby;
+    }
+
+    public void setLobby(Lobby lobby) {
+        this.lobby = lobby;
+    }
 }

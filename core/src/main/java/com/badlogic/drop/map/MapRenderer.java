@@ -1,0 +1,158 @@
+package com.badlogic.drop.map;
+
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+
+public class MapRenderer {
+
+    private static final float OBSTACLE_SIZE = 10f;
+
+    // Road textures
+    private Texture vertical;
+    private Texture horizontal;
+    private Texture upRight;
+    private Texture upLeft;
+    private Texture downRight;
+    private Texture downLeft;
+
+    // Obstacle textures
+    private Texture cone;
+    private Texture crate;
+    private Texture orangeThing;
+    private Texture tires;
+    private Texture barricade;
+    private Texture oilSpill;
+
+    public MapRenderer(){
+
+        // Initialize road textures
+        vertical = new Texture("environment/VERTICAL.png");
+        horizontal = new Texture("environment/HORIZONTAL.png");
+        upRight = new Texture("environment/UP_RIGHT.png");
+        upLeft = new Texture("environment/UP_LEFT.png");
+        downRight = new Texture("environment/DOWN_RIGHT.png");
+        downLeft = new Texture("environment/DOWN_LEFT.png");
+
+        // Initialize obstacle textures
+        cone = new Texture("environment/CONE.png");
+        crate = new Texture("environment/CRATE.png");
+        orangeThing = new Texture("environment/ORANGE_THING.png");
+        tires = new Texture("environment/TIRES.png");
+        barricade = new Texture("environment/BARRICADE.png");
+        oilSpill = new Texture("environment/OIL_SPILL.png");
+    }
+
+    public void render(SpriteBatch spriteBatch, GameMap map){
+
+        int squareSize = map.getSquareSize();
+
+        // Render road segments
+        for(int i = 0; i < map.getRoads().size(); i++){
+
+            RoadSegment currentSegment = map.getRoads().get(i);
+
+            int currentX = currentSegment.getX() * squareSize;
+            int currentY = currentSegment.getY() * squareSize;
+
+            RoadType roadType = currentSegment.getType();
+
+            switch(roadType){
+
+                case VERTICAL:
+                    spriteBatch.draw(vertical, currentX,
+                        currentY, squareSize, squareSize);
+                    break;
+
+                case HORIZONTAL:
+                    spriteBatch.draw(horizontal, currentX,
+                        currentY, squareSize, squareSize);
+                    break;
+
+                case UP_RIGHT:
+                    spriteBatch.draw(upRight, currentX,
+                        currentY, squareSize, squareSize);
+                    break;
+
+                case UP_LEFT:
+                    spriteBatch.draw(upLeft, currentX,
+                        currentY, squareSize, squareSize);
+                    break;
+
+                case DOWN_RIGHT:
+                    spriteBatch.draw(downRight, currentX,
+                        currentY, squareSize, squareSize);
+                    break;
+
+                case DOWN_LEFT:
+                    spriteBatch.draw(downLeft, currentX,
+                        currentY, squareSize, squareSize);
+                    break;
+
+                default:
+                    break;
+            }
+        }
+
+        // Render obstacles
+        for(Obstacle obstacle : map.getObstacles()){
+
+            float obstacleX = obstacle.getX() - OBSTACLE_SIZE / 2f;
+            float obstacleY = obstacle.getY() - OBSTACLE_SIZE / 2f;
+
+            switch(obstacle.getType()){
+
+                case CONE:
+                    spriteBatch.draw(cone, obstacleX, obstacleY,
+                        OBSTACLE_SIZE, OBSTACLE_SIZE);
+                    break;
+
+                case CRATE:
+                    spriteBatch.draw(crate, obstacleX, obstacleY,
+                        OBSTACLE_SIZE, OBSTACLE_SIZE);
+                    break;
+
+                case ORANGE_THING:
+                    spriteBatch.draw(orangeThing, obstacleX, obstacleY,
+                        OBSTACLE_SIZE, OBSTACLE_SIZE);
+                    break;
+
+                case TIRES:
+                    spriteBatch.draw(tires, obstacleX, obstacleY,
+                        OBSTACLE_SIZE, OBSTACLE_SIZE);
+                    break;
+
+                case BARRICADE:
+                    spriteBatch.draw(barricade, obstacleX, obstacleY,
+                        OBSTACLE_SIZE, OBSTACLE_SIZE);
+                    break;
+
+                case OIL_SPILL:
+                    spriteBatch.draw(oilSpill, obstacleX, obstacleY,
+                        OBSTACLE_SIZE, OBSTACLE_SIZE);
+                    break;
+
+                default:
+                    break;
+            }
+        }
+    }
+
+    public void dispose(){
+
+        // Dispose road textures
+        vertical.dispose();
+        horizontal.dispose();
+        upRight.dispose();
+        upLeft.dispose();
+        downRight.dispose();
+        downLeft.dispose();
+
+        // Dispose obstacle textures
+        cone.dispose();
+        crate.dispose();
+        orangeThing.dispose();
+        tires.dispose();
+        barricade.dispose();
+        oilSpill.dispose();
+    }
+}
