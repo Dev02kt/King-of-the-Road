@@ -53,7 +53,7 @@ public class Car {
 
     private static final int STARTING_GAS_TANKS = 3;          // "hearts" from the README
     private static final float INVULNERABLE_TIME = 1.5f;      // seconds of no damage (car flashes) after a hit
-    private static final float EXPLOSION_SIZE = 18f;
+    private static final float EXPLOSION_SIZE = 36f;
     private static final float BOUNCE_BACK = 0.3f;            // after a hit, the car is thrown back at 30% of its speed
     private static final float OIL_SLIDE_TIME = 1.0f;         // seconds with no steering after hitting oil
     private static final float OIL_SPEED_KEPT = 0.6f;         // oil keeps 60% of your speed
@@ -66,7 +66,7 @@ public class Car {
     // red-car.png is drawn with its nose pointing DOWN the screen. libGDX's 0 degrees points RIGHT,
     // so the sprite has to be turned an extra 90 degrees to line up with the heading.
     // If the car ever looks like it is driving backwards or sideways, this is the number to change.
-    private static final float SPRITE_ROTATION_OFFSET = 90f; 
+    private static final float SPRITE_ROTATION_OFFSET = -90f; 
     // ----------------------------------------
 
     private final Sprite sprite;
@@ -256,7 +256,7 @@ public class Car {
         gasTankBar.draw(batch, this);
         //drawText(batch, 15, 15, "Speed: " + (int) speed);
         drawText(batch, 15, 15, "X: " + MathUtils.round(this.x));
-        drawText(batch, 15, 10, "Y: " + MathUtils.round(this.x));
+        drawText(batch, 15, 10, "Y: " + MathUtils.round(this.y));
 
         // While invulnerable, blink: skip drawing on every other tenth of a second.
         if (invulnerableTimer > 0f && ((int) (invulnerableTimer * 10f)) % 2 == 0) 
