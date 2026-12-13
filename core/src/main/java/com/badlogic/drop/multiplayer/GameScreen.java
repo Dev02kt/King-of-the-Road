@@ -1,11 +1,13 @@
 package com.badlogic.drop.multiplayer;
 
 import com.badlogic.drop.Main;
+import com.badlogic.drop.WorldScale;
 import com.badlogic.drop.audio.AudioManager;
 import com.badlogic.drop.audio.CarSounds;
 import com.badlogic.drop.audio.MusicTrack;
 import com.badlogic.drop.audio.Sfx;
 import com.badlogic.drop.car.Car;
+import com.badlogic.drop.car.CarSkin;
 import com.badlogic.drop.car.GasTankBar;
 import com.badlogic.drop.map.GameMap;
 import com.badlogic.drop.map.MapRenderer;
@@ -48,7 +50,7 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
 
     // One copy of the grass picture covers this much of the world.
     // Smaller = finer grass. Keeps the picture's 1672 x 941 shape.
-    private static final float GRASS_TILE_WIDTH = 250f;
+    private static final float GRASS_TILE_WIDTH = 250f * WorldScale.FACTOR;
     private static final float GRASS_TILE_HEIGHT = GRASS_TILE_WIDTH * 941f / 1672f;
 
     private static final float STATE_SEND_INTERVAL = 0.05f;   // send our car's position 20 times a second
@@ -56,13 +58,18 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
     private final MultiplayerClient network;
     private final ObjectMap<String, RemoteCar> remoteCars = new ObjectMap<>();   // the other players, by id
 
+    private Animation<TextureRegion> explosionAnimation;   // shared by our car and the other players' cars
+    private boolean[] obstacleActive;                     // what we last knew about each obstacle, to spot new smashes
+    private boolean sentDestroyed = false;                // we tell the others about our explosion only once
+
     private boolean vehicleSpawned = false;
     private boolean overviewMode = false;
 
     private final SpriteBatch spriteBatch;
     private final Car playerCar;
     private final TrackProgress trackProgress = new TrackProgress();
-    private final Texture redCarTexture;
+    private final Texture[] carTextures = new Texture[CarSkin.values().length];   // every car, for us and the others
+    private final CarSkin mySkin;   // the car this player picked
     private final Texture background;
     private final Texture gasTankIcon;
     private final Texture explosionSheet;
@@ -91,7 +98,10 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
         network = game.getMultiplayerClient();
         network.setRaceListener(this);
 
-        redCarTexture = new Texture("vehicles/red-car.png");
+        mySkin = game.getSelectedCar();
+        for (CarSkin skin : CarSkin.values()) {
+            carTextures[skin.ordinal()] = new Texture(skin.path);
+        }
         gasTankIcon = new Texture("ui/gas-tank.png");
         explosionSheet = new Texture("effects/explosion.png");
         background = new Texture("temporary/pixel_art_grass_field.png");
@@ -113,17 +123,21 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
             }
         }
         // 0.07 seconds per frame x 10 frames = 0.7 second explosion
-        Animation<TextureRegion> explosionAnimation = new Animation<>(0.07f, explosionFrames);
+        explosionAnimation = new Animation<>(0.07f, explosionFrames);
 
         // The Car class owns the Sprite (so it can rotate it), plus speed, steering and collisions
         gasTankBar = new GasTankBar(gasTankIcon);
-        playerCar = new Car(redCarTexture, gasTankBar, explosionAnimation);
+        playerCar = new Car(carTextures[mySkin.ordinal()], gasTankBar, explosionAnimation);
         carSounds = new CarSounds(audio, playerCar);
 
         viewport = new ExtendViewport(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
 
         // The server sent the same map to everyone in the lobby
         currentMap = map;
+        obstacleActive = new boolean[map.getObstacles().size()];
+        for (int i = 0; i < obstacleActive.length; i++) {
+            obstacleActive[i] = map.getObstacles().get(i).isActive();
+        }
         configureCamera();
         spawnTestVehicle();
 
@@ -199,6 +213,7 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
                 playerCar.checkCollisions(
                     currentMap.getObstacles()
                 );
+                reportSmashesAndExplosion();
             }
 
             switchCamera();
@@ -390,16 +405,47 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
         stateSendTimer += delta;
         if(stateSendTimer >= STATE_SEND_INTERVAL){
             stateSendTimer = 0f;
-            network.sendCarState(playerCar.getCenterX(), playerCar.getCenterY(), playerCar.getHeading());
+            network.sendCarState(playerCar.getCenterX(), playerCar.getCenterY(), playerCar.getHeading(), mySkin.ordinal());
+        }
+    }
+
+    // Tells the others about obstacles we just smashed and, once, about our car exploding
+    private void reportSmashesAndExplosion(){
+        for (int i = 0; i < obstacleActive.length; i++) {
+            if (obstacleActive[i] && !currentMap.getObstacles().get(i).isActive()) {
+                obstacleActive[i] = false;
+                network.sendObstacleHit(i);
+            }
+        }
+        if (playerCar.isDestroyed() && !sentDestroyed) {
+            sentDestroyed = true;
+            network.sendDestroyed();
+        }
+    }
+
+    // Another player smashed obstacle number index: remove it here too
+    @Override
+    public void obstacleHit(int index){
+        if (index < 0 || index >= obstacleActive.length) return;
+        obstacleActive[index] = false;   // so we don't report it back
+        currentMap.getObstacles().get(index).deactivate();
+    }
+
+    // Another player's car blew up: show the explosion, then stop drawing it
+    @Override
+    public void playerDestroyed(String id){
+        RemoteCar remote = remoteCars.get(id);
+        if (remote != null) {
+            remote.explode();
         }
     }
 
     // Another player's position arrived: create their car the first time, then move it
     @Override
-    public void playerMoved(String id, float x, float y, float heading){
+    public void playerMoved(String id, float x, float y, float heading, int car){
         RemoteCar remote = remoteCars.get(id);
         if(remote == null){
-            remote = new RemoteCar(redCarTexture, x, y, heading);
+            remote = new RemoteCar(carTextures[CarSkin.fromIndex(car).ordinal()], explosionAnimation, x, y, heading);
             remoteCars.put(id, remote);
         }
         remote.moveTo(x, y, heading);
@@ -422,7 +468,9 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
         spriteBatch.dispose();
         mapRenderer.dispose();
         countdownSheet.dispose();
-        redCarTexture.dispose();
+        for (Texture texture : carTextures) {
+            texture.dispose();
+        }
         gasTankIcon.dispose();
         explosionSheet.dispose();
         background.dispose();

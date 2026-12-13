@@ -1,5 +1,7 @@
 package com.badlogic.drop.car;
 
+import com.badlogic.drop.WorldScale;
+
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -9,9 +11,9 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 public class GasTankBar 
 {
 
-    private static final float ICON_SIZE = 2.0f;
-    private static final float ICON_SPACING = 0.5f;
-    private static final float GAP_ABOVE_CAR = 0.5f;
+    private static final float ICON_SIZE = 2.0f * WorldScale.FACTOR;
+    private static final float ICON_SPACING = 0.5f * WorldScale.FACTOR;
+    private static final float GAP_ABOVE_CAR = 0.5f * WorldScale.FACTOR;
 
     // A full tank is drawn with its real colors for when the life is not yet consumed
     private static final Color FULL_TINT = new Color(1f, 1f, 1f, 1f);

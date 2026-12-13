@@ -1,5 +1,7 @@
 package com.badlogic.drop.car;
 
+import com.badlogic.drop.WorldScale;
+
 import com.badlogic.drop.map.Obstacle;
 import com.badlogic.drop.map.ObstacleType;
 import com.badlogic.gdx.Gdx;
@@ -35,10 +37,10 @@ import java.util.List;
 public class Car {
 
     // ---------------- TUNING ----------------
-    public static final float SIZE = 10f;                  // drawn width/height of the car, in world units (set to 5f initally)
+    public static final float SIZE = 10f * WorldScale.FACTOR;                  // drawn width/height of the car, in world units (set to 5f initally)
 
-    private static final float MAX_SPEED = 40f;           // top speed holding W
-    private static final float BOOST_MAX_SPEED = 100f;     // top speed holding W + Left Shift (set to 60f initially)
+    private static final float MAX_SPEED = 70f;           // top speed holding W
+    private static final float BOOST_MAX_SPEED = 150f;     // top speed holding W + Left Shift (set to 60f initially)
     private static final float MAX_REVERSE_SPEED = 12f;   // top speed going backwards
     private static final float ACCELERATION = 30f;        // speed gained per second holding W
     private static final float BRAKE_DECELERATION = 70f;  // speed lost per second holding S while moving forward
@@ -47,13 +49,9 @@ public class Car {
     private static final float TURN_SPEED = 160f;         // degrees per second at (or above) FULL_TURN_SPEED
     private static final float FULL_TURN_SPEED = 20f;     // below this speed you turn more slowly (no spinning in place)
 
-    // "As the game's runtime increases, the speed of the cars will slowly accelerate" (README)
-    private static final float SPEED_RAMP_PER_SECOND = 0.25f; // top speed grows by this much every second
-    private static final float MAX_SPEED_RAMP = 40f;          // ...but never by more than this
-
     private static final int STARTING_GAS_TANKS = 5;          // "hearts" from the README
     private static final float INVULNERABLE_TIME = 1.5f;      // seconds of no damage (car flashes) after a hit
-    private static final float EXPLOSION_SIZE = 36f;
+    public static final float EXPLOSION_SIZE = 36f * WorldScale.FACTOR;   // RemoteCar uses it too
     private static final float BOUNCE_BACK = 0.3f;            // after a hit, the car is thrown back at 30% of its speed
     private static final float OIL_SLIDE_TIME = 1.0f;         // seconds with no steering after hitting oil
     private static final float OIL_SPEED_KEPT = 0.6f;         // oil keeps 60% of your speed
@@ -66,10 +64,10 @@ public class Car {
     // The hitbox is a circle a bit smaller than the sprite, because red-car.png has transparent padding.
     private static final float HITBOX_RADIUS = SIZE * 0.35f;
 
-    // red-car.png is drawn with its nose pointing UP the screen. libGDX's 0 degrees points RIGHT,
-    // so the sprite has to be turned back 90 degrees to line up with the heading.
+    // The car images are drawn with the nose pointing DOWN the screen. libGDX's 0 degrees points RIGHT,
+    // so the sprite has to be turned 90 degrees to line up with the heading.
     // If the car ever looks like it is driving backwards or sideways, this is the number to change.
-    private static final float SPRITE_ROTATION_OFFSET = -90f; 
+    private static final float SPRITE_ROTATION_OFFSET = 90f;
     // ----------------------------------------
 
     private final Sprite sprite;
@@ -80,7 +78,7 @@ public class Car {
     private float y;
     private float heading;    // degrees
     private float speed;      // world units per second (negative = reversing)
-    private float elapsed;    // seconds since spawn, used for the speed ramp
+    private float elapsed;    // seconds since spawn
 
     private BitmapFont car_font;
 
@@ -112,11 +110,14 @@ public class Car {
         this.explosion = explosion;
         
         car_font = new BitmapFont();
-        car_font.getData().setScale(0.4f);
+        car_font.getData().setScale(0.4f * WorldScale.FACTOR);
         car_font.setUseIntegerPositions(false); // so the text shouldnt jitter
 
         sprite = new Sprite(texture);
-        sprite.setSize(SIZE, SIZE);
+        // Longest side = SIZE, keeping the image's own proportions so a non-square image isn't stretched.
+        // The hitbox doesn't depend on the image at all (it's a fixed circle), so swapping images is safe.
+        float longest = Math.max(texture.getWidth(), texture.getHeight());
+        sprite.setSize(SIZE * texture.getWidth() / longest, SIZE * texture.getHeight() / longest);
         sprite.setOriginCenter();   // rotate around the middle of the car, not its bottom-left corner
     }
 
@@ -179,8 +180,7 @@ public class Car {
         braking = !gas && brake && speed > 0f;
         reversing = !gas && brake && speed <= 0f;
 
-        float ramp = Math.min(elapsed * SPEED_RAMP_PER_SECOND, MAX_SPEED_RAMP);
-        float topSpeed = (boost ? BOOST_MAX_SPEED : MAX_SPEED) + ramp;
+        float topSpeed = (boost ? BOOST_MAX_SPEED : MAX_SPEED);
 
         // apply the off-road peanalty
         float efficiency = onRoad ? 1f : OFF_ROAD_MULTIPLIER;
@@ -308,10 +308,10 @@ public class Car {
         // The gas tanks are drawn every frame, even while the car blinks, so they don't flicker.
         gasTankBar.draw(batch, this);
         //drawText(batch, 15, 15, "Speed: " + (int) speed);
-        drawText(batch, 15, 15, "X: " + MathUtils.round(this.x));
-        drawText(batch, 15, 10, "Y: " + MathUtils.round(this.y));
-        drawText(batch, 15, 5, "On Road: " + onRoad);
-        drawText(batch, -20, 0, "Progress: " + MathUtils.round(trackPercentage) + "%");
+        drawText(batch, 15 * WorldScale.FACTOR, 15 * WorldScale.FACTOR, "X: " + MathUtils.round(this.x));
+        drawText(batch, 15 * WorldScale.FACTOR, 10 * WorldScale.FACTOR, "Y: " + MathUtils.round(this.y));
+        drawText(batch, 15 * WorldScale.FACTOR, 5 * WorldScale.FACTOR, "On Road: " + onRoad);
+        drawText(batch, -20 * WorldScale.FACTOR, 0, "Progress: " + MathUtils.round(trackPercentage) + "%");
 
         // While invulnerable, blink: skip drawing on every other tenth of a second.
         if (invulnerableTimer > 0f && ((int) (invulnerableTimer * 10f)) % 2 == 0) 

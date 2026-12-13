@@ -19,7 +19,10 @@ public enum Sfx {
 
     // Countdown: a beep on each red light, a longer higher BOOOP on green
     COUNTDOWN_BEEP("audio/sfx/countdown_beep.mp3"),
-    COUNTDOWN_GO("audio/sfx/countdown_go.mp3");
+    COUNTDOWN_GO("audio/sfx/countdown_go.mp3"),
+
+    // Menus
+    UI_CLICK("audio/sfx/ui_click.mp3");
 
     public final String path;
 

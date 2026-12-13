@@ -1,6 +1,7 @@
 package com.badlogic.drop;
 
 import com.badlogic.drop.audio.AudioManager;
+import com.badlogic.drop.car.CarSkin;
 import com.badlogic.drop.multiplayer.MultiplayerClient;
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
@@ -25,6 +26,16 @@ public class Main extends Game {
 
     public AudioManager getAudio(){
         return audio;
+    }
+
+    private CarSkin selectedCar = CarSkin.RED;   // the car this player picked on CarSelectScreen
+
+    public CarSkin getSelectedCar(){
+        return selectedCar;
+    }
+
+    public void setSelectedCar(CarSkin car){
+        selectedCar = car;
     }
 
     public MultiplayerClient getMultiplayerClient(){
@@ -54,7 +65,7 @@ public class Main extends Game {
         BackendClient backend = new BackendClient();   // debugging: logs whether the backend is reachable
         backend.checkBackend();
 
-        setScreen(new MainMenuScreen(this));
+        setScreen(new MainMenuScreen(this));    // red car until the player picks another
     }
 
     @Override

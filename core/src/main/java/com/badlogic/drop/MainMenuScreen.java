@@ -1,7 +1,10 @@
 package com.badlogic.drop;
 
+import com.badlogic.drop.audio.AudioManager;
 import com.badlogic.drop.audio.MusicTrack;
+import com.badlogic.drop.audio.Sfx;
 import com.badlogic.drop.multiplayer.MultiplayerClient;
+import com.badlogic.drop.ui.ButtonLook;
 import com.badlogic.drop.multiplayer.LobbyCreatedResponse;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.ScreenAdapter;
@@ -25,13 +28,17 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 public class MainMenuScreen extends ScreenAdapter {
     private final Stage stage;
     private final BitmapFont font;
-    private final Texture buttonBackground;
+    private final Texture buttonBackground;   // solid gray, for the lobby code box
+    private final Texture buttonPanel;        // every button: see-through black...
+    private final Texture buttonHover;        // ...turning see-through white on hover
     private boolean requestPending;
+    private final AudioManager audio;   // for the button click sound
 
     private final Texture grassTexture;
     private final Texture titleTexture;
 
     public MainMenuScreen(Main game) {
+        audio = game.getAudio();
         game.getAudio().playMusic(MusicTrack.MENU);   // starts on the first click (browser rule)
         stage = new Stage(new ScreenViewport());
         font = new BitmapFont();
@@ -46,7 +53,10 @@ public class MainMenuScreen extends ScreenAdapter {
         TextButton.TextButtonStyle buttonStyle = new TextButton.TextButtonStyle();
         buttonStyle.font = font;
         buttonStyle.fontColor = Color.WHITE;
-        buttonStyle.up = new TextureRegionDrawable(buttonBackground);
+        buttonPanel = ButtonLook.solidColor(ButtonLook.PANEL);
+        buttonHover = ButtonLook.solidColor(ButtonLook.HOVER);
+        buttonStyle.up = new TextureRegionDrawable(buttonPanel);
+        buttonStyle.over = new TextureRegionDrawable(buttonHover);
 
         grassTexture = loadSoftGrass();
         Image grass = new Image(grassTexture);
@@ -71,6 +81,11 @@ public class MainMenuScreen extends ScreenAdapter {
         joinLobby.getLabel().setFontScale(1.5f);
         table.add(createLobby).prefWidth(250f).height(66f).padRight(12f);
         table.add(joinLobby).prefWidth(250f).height(66f);
+        table.row();
+
+        TextButton changeCar = new TextButton("Change Car", buttonStyle);
+        changeCar.getLabel().setFontScale(1.2f);
+        table.add(changeCar).colspan(2).prefWidth(250f).height(50f).padTop(12f);
         stage.addActor(table);
 
         Table form = new Table();
@@ -80,7 +95,7 @@ public class MainMenuScreen extends ScreenAdapter {
         TextField.TextFieldStyle fieldStyle = new TextField.TextFieldStyle();
         fieldStyle.font = font;
         fieldStyle.fontColor = Color.WHITE;
-        fieldStyle.background = buttonStyle.up;
+        fieldStyle.background = new TextureRegionDrawable(buttonBackground);   // code box stays solid gray
         TextureRegionDrawable cursor = new TextureRegionDrawable(buttonBackground);
         fieldStyle.cursor = cursor.tint(Color.WHITE);
         fieldStyle.cursor.setMinWidth(2);
@@ -124,6 +139,14 @@ public class MainMenuScreen extends ScreenAdapter {
             createLobby.setText("Creating...");
             game.requestCreateLobby(listener);
         });
+        onClick(changeCar, () -> {
+            if (requestPending) return;
+            // Switch screens on the next frame, not in the middle of the stage handling this click
+            Gdx.app.postRunnable(() -> {
+                game.setScreen(new CarSelectScreen(game));
+                MainMenuScreen.this.dispose();
+            });
+        });
         onClick(joinLobby, () -> {
             if (requestPending) return;
             table.setVisible(false);
@@ -161,6 +184,7 @@ public class MainMenuScreen extends ScreenAdapter {
         button.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
+                audio.playExact(Sfx.UI_CLICK);   // every menu button clicks
                 action.run();
             }
         });
@@ -202,6 +226,8 @@ public class MainMenuScreen extends ScreenAdapter {
         stage.dispose();
         font.dispose();
         buttonBackground.dispose();
+        buttonPanel.dispose();
+        buttonHover.dispose();
         grassTexture.dispose();
         titleTexture.dispose();
     }

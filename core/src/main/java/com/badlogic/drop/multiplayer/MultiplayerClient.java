@@ -24,8 +24,10 @@ public class MultiplayerClient {
 
     // The race screen listens for the other players' cars
     public interface RaceListener {
-        void playerMoved(String id, float x, float y, float heading);
+        void playerMoved(String id, float x, float y, float heading, int car);
         void playerLeft(String id);
+        void obstacleHit(int index);
+        void playerDestroyed(String id);
     }
 
     private RaceListener raceListener;
@@ -34,13 +36,32 @@ public class MultiplayerClient {
         raceListener = listener;
     }
 
-    /** Sends this player's car position to the others in the lobby. */
-    public void sendCarState(float x, float y, float heading) {
+    /** Sends this player's car position (and which car they picked) to the others in the lobby. */
+    public void sendCarState(float x, float y, float heading, int car) {
         if (socket == null || !socket.isOpen()) return;
         try {
-            socket.send("STATE " + x + " " + y + " " + heading);
+            socket.send("STATE " + x + " " + y + " " + heading + " " + car);
         } catch (RuntimeException e) {
             // one lost update is fine; the next follows
+        }
+    }
+
+    /** Tells the others that this player smashed obstacle number index. */
+    public void sendObstacleHit(int index) {
+        sendQuietly("HIT " + index);
+    }
+
+    /** Tells the others that this player's car exploded. */
+    public void sendDestroyed() {
+        sendQuietly("DESTROYED");
+    }
+
+    private void sendQuietly(String message) {
+        if (socket == null || !socket.isOpen()) return;
+        try {
+            socket.send(message);
+        } catch (RuntimeException e) {
+            Gdx.app.error("Multiplayer", "Could not send: " + message, e);
         }
     }
 
@@ -154,7 +175,17 @@ public class MultiplayerClient {
             case "PLAYER_STATE":
                 if (raceListener != null) {
                     raceListener.playerMoved(message.getString("id"),
-                        message.getFloat("x"), message.getFloat("y"), message.getFloat("heading"));
+                        message.getFloat("x"), message.getFloat("y"), message.getFloat("heading"), message.getInt("car", 0));
+                }
+                break;
+            case "OBSTACLE_HIT":
+                if (raceListener != null) {
+                    raceListener.obstacleHit(message.getInt("index"));
+                }
+                break;
+            case "PLAYER_DESTROYED":
+                if (raceListener != null) {
+                    raceListener.playerDestroyed(message.getString("id"));
                 }
                 break;
             case "PLAYER_LEFT":

@@ -20,7 +20,7 @@ public class MapRenderer {
     // Obstacle textures
     private Texture cone;
     private Texture crate;
-    private Texture orangeThing;
+    private Texture drum;
     private Texture tires;
     private Texture barricade;
     private Texture oilSpill;
@@ -46,7 +46,7 @@ public class MapRenderer {
         // Initialize obstacle textures
         cone = new Texture("environment/CONE.png");
         crate = new Texture("environment/CRATE.png");
-        orangeThing = new Texture("environment/DRUM.png");
+        drum = new Texture("environment/DRUM.png");
         tires = new Texture("environment/TIRES.png");
         barricade = new Texture("environment/BARRICADE.png");
         oilSpill = new Texture("environment/OIL_SPILL.png");
@@ -158,7 +158,7 @@ public class MapRenderer {
                     break;
 
                 case DRUM:
-                    spriteBatch.draw(orangeThing, obstacleX, obstacleY,
+                    spriteBatch.draw(drum, obstacleX, obstacleY,
                         OBSTACLE_SIZE, OBSTACLE_SIZE);
                     break;
 
@@ -196,7 +196,7 @@ public class MapRenderer {
         // Dispose obstacle textures
         cone.dispose();
         crate.dispose();
-        orangeThing.dispose();
+        drum.dispose();
         tires.dispose();
         barricade.dispose();
         oilSpill.dispose();

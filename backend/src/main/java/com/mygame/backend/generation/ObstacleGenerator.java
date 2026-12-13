@@ -9,8 +9,8 @@ public class ObstacleGenerator {
     private final ArrayList<Obstacle> obstacles = new ArrayList<>();
 
     private final int squareSize;
-    private static final float OBSTACLE_SIZE = 10f;
-    private static final float SPAWN_CHANCE = 2.0f;
+    private static final float OBSTACLE_SIZE = 20f;
+    private static final float SPAWN_CHANCE = 2.5f;
     private static final int SAFE_START_SEGMENTS = 3; // the car spawns within these first tiles
 
     private ObstacleType generateType(){

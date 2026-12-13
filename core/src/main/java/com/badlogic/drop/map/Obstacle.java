@@ -1,10 +1,12 @@
 package com.badlogic.drop.map;
 
+import com.badlogic.drop.WorldScale;
+
 import com.badlogic.gdx.math.Rectangle;
 
 public class Obstacle {
     // Drawn size of every obstacle, in world units (must match OBSTACLE_SIZE in the backend's ObstacleGenerator).
-    public static final float SIZE = 10f;
+    public static final float SIZE = 10f * WorldScale.FACTOR;
 
     // The hitbox is a little smaller than the picture, since the obstacle PNGs have transparent edges.
     // Raise toward 1.0 if collisions feel too forgiving, lower if they feel unfair.
