@@ -7,8 +7,11 @@ import java.util.ArrayList;
 
 public class MapParser {
     public GameMap parseMap(String response){
-        JsonReader reader = new JsonReader();
-        JsonValue value = reader.parse(response);
+        return parseMap(new JsonReader().parse(response));
+    }
+
+    // For a map that arrives inside a bigger message (RACE_STARTED)
+    public GameMap parseMap(JsonValue value){
         JsonValue roadArray = value.get("roads");
         JsonValue obstacleArray = value.get("obstacles");
 
