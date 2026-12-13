@@ -1,5 +1,6 @@
 package com.mygame.backend.multiplayer;
 
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
@@ -10,14 +11,18 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 // HANDLES NETWORKING FROM SERVER'S SIDE (HANDLES MULTIPLAYER LOGIC)
 // this class handles multiplayer connections and messages on the server
 
-public class GameWebSocketHandler extends TextWebSocketHandler {
+public class GameWebSocketHandler extends TextWebSocketHandler implements DisposableBean {
 
     private final Map<String, Player> players = new ConcurrentHashMap<>();
     private final LobbyManager lobbyManager = new LobbyManager();
+    private final ScheduledExecutorService countdownScheduler = Executors.newSingleThreadScheduledExecutor();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     // a websocket session represents an established connection
@@ -67,12 +72,29 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
         String request = message.getPayload();
         boolean create = "CREATE_LOBBY".equals(request);
-        if (!create && !request.equals("JOIN_LOBBY") && !request.startsWith("JOIN_LOBBY ")) return;
+        boolean join = "JOIN_LOBBY".equals(request) || request.startsWith("JOIN_LOBBY ");
+        boolean start = "START_RACE".equals(request);
+
+        if(!create && !join && !start){
+            return;
+        }
 
         Player player = players.get(session.getId());
         if (player == null) return;
         synchronized (player) {
             if (!session.isOpen() || players.get(player.getId()) != player) return;
+            if(start){
+                Lobby lobby = player.getLobby();
+
+                if (lobby != null) {
+                    synchronized (lobby) {
+                        if (lobby.tryStartCountdown(player)) {
+                            publishCountdown(lobby);
+                        }
+                    }
+                }
+                return;
+            }
             String failureType = create ? "LOBBY_CREATE_FAILED" : "LOBBY_JOIN_FAILED";
             if (player.getLobby() != null) {
                 send(player, Map.of("type", failureType, "reason", "You are already in a lobby."));
@@ -99,6 +121,10 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
             if (lobby != null) {
                 // Publish under the same room lock so all members see joins and departures in order.
                 synchronized (lobby) {
+                    if (lobby.hasStartedCountdown()) {
+                        send(player, Map.of("type", failureType, "reason", "This lobby has already started its countdown."));
+                        return;
+                    }
                     if (lobby.playerJoin(player)) {
                         player.setLobby(lobby);
                         publishRoster(lobby, player, "LOBBY_JOINED");
@@ -112,6 +138,32 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
             }
             send(player, Map.of("type", failureType, "reason", "Lobby not found."));
         }
+    }
+
+    private void publishCountdown(Lobby lobby) {
+        synchronized (lobby) {
+            List<Player> members = lobby.getPlayers();
+            if (members.isEmpty()) return;
+
+            // Read the clock once so every player in this lobby gets the same number.
+            int seconds = lobby.getCountdownSecondsRemaining();
+            Map<String, ?> message = seconds == 0
+                ? Map.of("type", "RACE_STARTED")
+                : Map.of("type", "COUNTDOWN_TICK", "secondsRemaining", seconds);
+            for (Player member : members) {
+                send(member, message);
+            }
+
+            // At zero everyone has received the start message and this timer is finished.
+            if (seconds > 0) {
+                countdownScheduler.schedule(() -> publishCountdown(lobby), 1, TimeUnit.SECONDS);
+            }
+        }
+    }
+
+    @Override
+    public void destroy() {
+        countdownScheduler.shutdownNow();
     }
 
     private void publishRoster(Lobby lobby, Player entering, String confirmation) {

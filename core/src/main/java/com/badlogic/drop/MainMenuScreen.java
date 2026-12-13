@@ -102,7 +102,7 @@ public class MainMenuScreen extends ScreenAdapter {
         MultiplayerClient.LobbyListener listener = new MultiplayerClient.LobbyListener() {
             @Override
             public void entered(LobbyCreatedResponse room) {
-                game.setScreen(new LobbyScreen(room));
+                game.setScreen(new LobbyScreen(game, room));
                 MainMenuScreen.this.dispose();
             }
 

@@ -11,6 +11,8 @@ import java.util.function.Consumer;
 public class MultiplayerClient {
     private WebSocket socket;
     private final Consumer<LobbyCreatedResponse> rosterChanged;
+    private final Consumer<Integer> countdownTick;
+    private final Runnable raceStarted;
     private LobbyListener pending;
 
     public interface LobbyListener {
@@ -18,8 +20,10 @@ public class MultiplayerClient {
         void failed(String reason);
     }
 
-    public MultiplayerClient(Consumer<LobbyCreatedResponse> rosterChanged) {
+    public MultiplayerClient(Consumer<LobbyCreatedResponse> rosterChanged, Consumer<Integer> countdownTick, Runnable raceStarted) {
         this.rosterChanged = rosterChanged;
+        this.countdownTick = countdownTick;
+        this.raceStarted = raceStarted;
     }
 
     public void requestCreateLobby(LobbyListener listener) {
@@ -28,6 +32,20 @@ public class MultiplayerClient {
 
     public void requestJoinLobby(String code, LobbyListener listener) {
         request("JOIN_LOBBY " + code, listener);
+    }
+
+    public boolean requestStartGame(){
+        if(socket == null || !socket.isOpen()){
+            return false;
+        }
+
+        try{
+            socket.send("START_RACE");
+            return true;
+        } catch(RuntimeException e){
+            Gdx.app.error("Multiplayer", "Could not send the start request.", e);
+            return false;
+        }
     }
 
     private void request(String command, LobbyListener listener) {
@@ -97,6 +115,13 @@ public class MultiplayerClient {
             case "LOBBY_CREATE_FAILED":
             case "LOBBY_JOIN_FAILED":
                 failPending(message.getString("reason"));
+                break;
+            // Every player gets these messages, including the player who clicked Start race.
+            case "COUNTDOWN_TICK":
+                countdownTick.accept(message.getInt("secondsRemaining"));
+                break;
+            case "RACE_STARTED":
+                raceStarted.run();
                 break;
             case "PLAYER_COUNT":
                 Gdx.app.log("Multiplayer", "Players online: " + message.getInt("count"));

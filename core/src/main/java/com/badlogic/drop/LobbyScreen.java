@@ -1,5 +1,6 @@
 package com.badlogic.drop;
 
+import com.badlogic.drop.multiplayer.GameScreen;
 import com.badlogic.drop.multiplayer.LobbyCreatedResponse;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.ScreenAdapter;
@@ -7,10 +8,14 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
+import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener.ChangeEvent;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Scaling;
 import com.badlogic.gdx.utils.ScreenUtils;
@@ -24,6 +29,11 @@ public class LobbyScreen extends ScreenAdapter{
     private final Texture grass;
     private final Texture panelTexture;
     private final BitmapFont font;
+    private final Main game;
+    private final TextButton startButton;
+
+    private boolean countDownStarted = false;
+    private Label countDownLabel;
 
     private Texture loadSoftGrass() {
         // Downsample once at startup, then interpolate the smaller image as it fills the screen.
@@ -41,7 +51,8 @@ public class LobbyScreen extends ScreenAdapter{
         return texture;
     }
     
-    public LobbyScreen(LobbyCreatedResponse lobby) {
+    public LobbyScreen(Main game, LobbyCreatedResponse lobby) {
+        this.game = game;
         // Scale the whole layout together and use extra space on wide or tall screens.
         stage = new Stage(new ExtendViewport(400f, 400f));
 
@@ -79,8 +90,45 @@ public class LobbyScreen extends ScreenAdapter{
         panel.add(players).growX();
         panel.row();
 
+        // the style for the button
+        TextButton.TextButtonStyle buttonStyle = new TextButton.TextButtonStyle();
+        buttonStyle.font = font;
+        buttonStyle.fontColor = Color.BLACK;
+        buttonStyle.disabledFontColor = Color.DARK_GRAY;
+        buttonStyle.up = new TextureRegionDrawable(panelTexture).tint(Color.LIGHT_GRAY);
+        buttonStyle.down = new TextureRegionDrawable(panelTexture).tint(Color.DARK_GRAY);
+        buttonStyle.disabled = new TextureRegionDrawable(panelTexture).tint(Color.DARK_GRAY);
+
+        // creating the button itself
+        startButton = new TextButton("Start race", buttonStyle);
+        updateStartLobbyButton(lobby);
+
+        
+        startButton.addListener(new ChangeListener(){
+
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                if(startButton.isDisabled() || countDownStarted){
+                    return;
+                }
+
+                if (!game.requestStartGame()) {
+                    countDownLabel.setText("Could not send start request. Check your connection.");
+                }
+            }
+        });
+        
+        // adding the button to the panel with a specific width and height
+        panel.add(startButton).width(180f).height(48f);
+        panel.row();
+
+
         // The server has not started a race countdown when it creates the room.
-        panel.add(new Label("Waiting for players", textStyle));
+        countDownLabel = new Label("Waiting for the game to start...", textStyle);
+        countDownLabel.setFontScale(1.5f);
+
+        panel.add(countDownLabel).colspan(2).center();
+        panel.row();
 
         // expand() gives the cell the whole stage. fill(0.85f, 0.85f) uses 85%
         // of each dimension, leaving a centered panel with equal margins on opposite sides.
@@ -91,18 +139,67 @@ public class LobbyScreen extends ScreenAdapter{
     }
 
     public void updateRoster(LobbyCreatedResponse lobby) {
-        // Refresh just the rows so join and disconnect messages preserve the waiting-room screen.
-        players.clearChildren();
-        players.add(new Label("Connected players (" + lobby.getCurrentPlayerCount() + "/"
-            + lobby.getMaxPlayers() + ")", textStyle)).colspan(2).left().padBottom(8f);
+    players.clearChildren();
+
+    players.add(new Label(
+        "Connected players (" + lobby.getCurrentPlayerCount()
+        + "/" + lobby.getMaxPlayers() + ")",
+        textStyle
+    )).colspan(2).left().padBottom(8f);
+
+    players.row();
+
+    for (LobbyCreatedResponse.Member member : lobby.getPlayers()) {
+        Label name = new Label(
+            member.name + (member.isYou ? " (You)" : ""),
+            textStyle
+        );
+
+        name.setWrap(true);
+        players.add(name).growX().minWidth(0f).padRight(6f);
+
+        players.add(new Label(
+            member.partyLeader ? "Party leader" : "",
+            textStyle
+        )).right();
+
         players.row();
+    }
+
+    if (startButton != null) {
+        updateStartLobbyButton(lobby);
+    }
+}
+
+
+    public void updateStartLobbyButton(LobbyCreatedResponse lobby) {
+
+        boolean isPartyLeader = false;
+
         for (LobbyCreatedResponse.Member member : lobby.getPlayers()) {
-            Label name = new Label(member.name + (member.isYou ? " (You)" : ""), textStyle);
-            name.setWrap(true);
-            players.add(name).growX().minWidth(0f).padRight(6f);
-            players.add(new Label(member.partyLeader ? "Party leader" : "", textStyle)).right();
-            players.row();
+            if (member.isYou && member.partyLeader) {
+                isPartyLeader = true;
+                break;
+            }
         }
+
+        boolean isLobbyFull = lobby.getCurrentPlayerCount() >= 2;  // minimum of 2 players to start
+
+         startButton.setDisabled(countDownStarted || !(isPartyLeader && isLobbyFull));
+
+    }
+
+
+    public void showCountdown(int seconds) {
+        // The server sends the remaining seconds to everyone in the lobby.
+        countDownStarted = true;
+        startButton.setDisabled(true);
+        countDownLabel.setText("Race starts in " + seconds);
+    }
+
+    public void startRace() {
+        game.setScreen(new GameScreen());
+        dispose();
     }
 
     @Override
@@ -114,7 +211,9 @@ public class LobbyScreen extends ScreenAdapter{
     public void render(float delta) {
         ScreenUtils.clear(Color.BLACK);
         // Restore the UI viewport after the map renderer uses its own viewport.
+
         stage.getViewport().apply();
+        stage.act(delta);        // update the stage and its actors every time an actor is added or removed, or a button is clicked.
         stage.draw();
     }
 

@@ -54,6 +54,10 @@ public class Main extends Game {
         multiplayerClient.requestJoinLobby(code, listener);
     }
 
+    public boolean requestStartGame(){
+        return multiplayerClient.requestStartGame();
+    }
+
     private int minX = 0;
     private int maxX = 0;
     private int minY = 0;
@@ -64,6 +68,14 @@ public class Main extends Game {
         multiplayerClient = new MultiplayerClient(room -> {
             if (getScreen() instanceof LobbyScreen) {
                 ((LobbyScreen)getScreen()).updateRoster(room);
+            }
+        }, seconds -> {
+            if (getScreen() instanceof LobbyScreen) {
+                ((LobbyScreen)getScreen()).showCountdown(seconds);
+            }
+        }, () -> {
+            if (getScreen() instanceof LobbyScreen) {
+                ((LobbyScreen)getScreen()).startRace();
             }
         });
         multiplayerClient.connect();
