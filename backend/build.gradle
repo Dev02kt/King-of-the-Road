@@ -57,5 +57,6 @@ tasks.register('deploymentZip', Zip) {
   from(rootProject.file('deployment')) {
     include 'Procfile'
     include '.platform/**'
+    include 'templates/**'
   }
 }
