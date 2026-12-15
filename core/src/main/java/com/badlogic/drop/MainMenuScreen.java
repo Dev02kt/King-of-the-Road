@@ -27,6 +27,9 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 
 public class MainMenuScreen extends ScreenAdapter {
     private final Stage stage;
+    private final AuthService authService;
+    private final Table accountButtons = new Table();
+    private final Label signedIn;
     private final BitmapFont font;
     private final Texture buttonBackground;   // solid gray, for the lobby code box
     private final Texture buttonPanel;        // every button: see-through black...
@@ -38,6 +41,7 @@ public class MainMenuScreen extends ScreenAdapter {
     private final Texture titleTexture;
 
     public MainMenuScreen(Main game) {
+        authService = game.getAuthService();
         audio = game.getAudio();
         game.getAudio().playMusic(MusicTrack.MENU);   // starts on the first click (browser rule)
         stage = new Stage(new ScreenViewport());
@@ -88,10 +92,35 @@ public class MainMenuScreen extends ScreenAdapter {
         table.add(changeCar).colspan(2).prefWidth(250f).height(50f).padTop(12f);
         stage.addActor(table);
 
+        // Keep account controls independent of the centered lobby buttons.
+        accountButtons.setFillParent(true);
+        accountButtons.top().right();
+        accountButtons.padTop(16f).padRight(16f);
+
+        TextButton signUp = new TextButton("Sign Up", buttonStyle);
+        TextButton logIn = new TextButton("Log In", buttonStyle);
+
+        // Adding the buttons we just implemented to the table
+        accountButtons.add(signUp).size(112f, 44f).padBottom(8f);
+        accountButtons.row(); // Adding this makes the buttons vertical instead of horizontal, comment out for horizontal
+        accountButtons.add(logIn).size(112f, 44f);
+        table.addActor(accountButtons);
+
+        onClick(signUp, authService::signUp);
+        onClick(logIn, authService::logIn);
+
+        Label.LabelStyle labelStyle = new Label.LabelStyle(font, Color.WHITE);
+        signedIn = new Label("Signed in", labelStyle);
+        Table accountStatus = new Table();
+        accountStatus.setFillParent(true);
+        accountStatus.top().right().pad(16f);
+        accountStatus.add(signedIn);
+        table.addActor(accountStatus);
+
+        // This in charge of showing the lobby-code form allowing for a user to enter and join a lobby /////////
         Table form = new Table();
         form.setFillParent(true);
         form.setVisible(false);
-        Label.LabelStyle labelStyle = new Label.LabelStyle(font, Color.WHITE);
         TextField.TextFieldStyle fieldStyle = new TextField.TextFieldStyle();
         fieldStyle.font = font;
         fieldStyle.fontColor = Color.WHITE;
@@ -180,6 +209,7 @@ public class MainMenuScreen extends ScreenAdapter {
         Gdx.input.setInputProcessor(stage);
     }
 
+
     private void onClick(TextButton button, Runnable action) {
         button.addListener(new ClickListener() {
             @Override
@@ -210,6 +240,10 @@ public class MainMenuScreen extends ScreenAdapter {
     public void render(float delta) {
         // Clear the previous frame before updating and drawing the menu.
         ScreenUtils.clear(Color.BLACK);
+        // The token exchange can finish after this screen opens. Restore the buttons on expiry.
+        boolean loggedIn = authService.isLoggedIn();
+        accountButtons.setVisible(!loggedIn);
+        signedIn.setVisible(loggedIn);
         stage.act(delta);
         // The map renderer also uses a viewport. Draw UI with the same viewport used for input.
         stage.getViewport().apply();

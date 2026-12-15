@@ -25,6 +25,7 @@ public class GwtLauncher extends GwtApplication {
             // Initiating web sockets module - safe to call before creating application listener:
             GwtWebSockets.initiate(); // calls the method from the websocket library
 
-            return new Main();
+            // We can push CognitoAuth since CognitoAuth implements AuthService
+            return new Main(new CognitoAuth());
         }
 }

@@ -12,6 +12,17 @@ public class Main extends Game {
     private MultiplayerClient multiplayerClient;
     private AudioManager audio;   // all music and sound effects, shared by every screen
 
+    private final AuthService authService;
+
+    // Overriding the super Main constructor, now requiring an authService
+    public Main(AuthService authService){
+        this.authService = authService;
+    }
+
+    public AuthService getAuthService(){
+        return authService;
+    }
+
     public void requestCreateLobby(MultiplayerClient.LobbyListener listener) {
         multiplayerClient.requestCreateLobby(listener);
     }
