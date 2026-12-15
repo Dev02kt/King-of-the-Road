@@ -40,3 +40,22 @@ dependencies {
 tasks.named('test') {
   useJUnitPlatform()
 }
+
+// Creates the Elastic Beanstalk deployment package
+tasks.register('deploymentZip', Zip) {
+  dependsOn tasks.named('bootJar')
+
+  archiveFileName.set('king-of-the-road.zip')
+  destinationDirectory.set(layout.buildDirectory.dir('deployment'))
+
+  // Include the executable Spring Boot JAR
+  from(tasks.named('bootJar')) {
+    rename { 'application.jar' }
+  }
+
+  // Include Elastic Beanstalk configuration files
+  from(rootProject.file('deployment')) {
+    include 'Procfile'
+    include '.platform/**'
+  }
+}
