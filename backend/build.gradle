@@ -69,4 +69,11 @@ tasks.register('deploymentZip', Zip) {
     include '.platform/**'
     include 'templates/**'
   }
+
+  // Restore HTTPS configuration after environment updates
+  from(rootProject.file('deployment/.platform/hooks/postdeploy')) {
+    into '.platform/confighooks/postdeploy'
+    include '01_setup_ssl.sh'
+  }
+
 }

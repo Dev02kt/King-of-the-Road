@@ -9,7 +9,11 @@ import com.badlogic.gdx.net.HttpRequestBuilder;
 
 public class BackendClient {
 
-    private static final String BASE_URL = "http://localhost:8081";
+    private final String baseUrl;
+
+    public BackendClient(String baseUrl) {
+        this.baseUrl = baseUrl;
+    }
 
     public interface MapCallback{
         void onMapReceived(GameMap map);
@@ -23,7 +27,7 @@ public class BackendClient {
         // 1. Create an HTTP request
         HttpRequestBuilder requestBuilder = new HttpRequestBuilder();
         // 2. Specify the request URL
-        Net.HttpRequest httpRequest = requestBuilder.newRequest().method(Net.HttpMethods.GET).url(BASE_URL + "/api/health").build();
+        Net.HttpRequest httpRequest = requestBuilder.newRequest().method(Net.HttpMethods.GET).url(baseUrl + "/api/health").build();
         // 3. Send the request
 
         Gdx.app.log("BackendClient", "SENDING REQUEST");
@@ -54,7 +58,7 @@ public class BackendClient {
     public void requestMap(MapCallback callback){
         HttpRequestBuilder requestBuilder = new HttpRequestBuilder();
 
-        Net.HttpRequest httpRequest = requestBuilder.newRequest().method(Net.HttpMethods.GET).url(BASE_URL + "/api/map").build();
+        Net.HttpRequest httpRequest = requestBuilder.newRequest().method(Net.HttpMethods.GET).url(baseUrl + "/api/map").build();
 
         Gdx.net.sendHttpRequest(httpRequest, new Net.HttpResponseListener(){
 

@@ -110,8 +110,8 @@ public class MultiplayerClient {
         }
     }
 
-    public void connect() {
-        socket = WebSockets.newSocket("ws://localhost:8081/KOTR");
+    public void connect(String webSocketUrl) {
+        socket = WebSockets.newSocket(webSocketUrl);
         socket.addListener(new WebSocketAdapter() {
             @Override
             public boolean onMessage(WebSocket webSocket, String packet) {

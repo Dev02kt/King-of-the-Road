@@ -13,13 +13,17 @@ public class Main extends Game {
     private AudioManager audio;   // all music and sound effects, shared by every screen
 
     private final AuthService authService;
+    private final String backendUrl;
+    private final String webSocketUrl;
 
-    // Overriding the super Main constructor, now requiring an authService
-    public Main(AuthService authService){
+    // Receive browser-specific services and server addresses
+    public Main(AuthService authService, String backendUrl, String webSocketUrl) {
         this.authService = authService;
+        this.backendUrl = backendUrl;
+        this.webSocketUrl = webSocketUrl;
     }
 
-    public AuthService getAuthService(){
+    public AuthService getAuthService() {
         return authService;
     }
 
@@ -71,9 +75,9 @@ public class Main extends Game {
                 ((LobbyScreen)getScreen()).startRace(map);
             }
         });
-        multiplayerClient.connect();
+        multiplayerClient.connect(webSocketUrl);
 
-        BackendClient backend = new BackendClient();   // debugging: logs whether the backend is reachable
+        BackendClient backend = new BackendClient(backendUrl);   // debugging: logs whether the backend is reachable
         backend.checkBackend();
 
         setScreen(new MainMenuScreen(this));    // red car until the player picks another
