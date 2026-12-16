@@ -3,7 +3,7 @@ package com.badlogic.drop.map;
 public enum ObstacleType {
     CONE,
     CRATE,
-    ORANGE_THING,
+    DRUM,
     TIRES,
     BARRICADE,
     OIL_SPILL

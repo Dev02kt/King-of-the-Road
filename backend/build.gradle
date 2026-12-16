@@ -40,3 +40,40 @@ dependencies {
 tasks.named('test') {
   useJUnitPlatform()
 }
+
+// Package the compiled GWT frontend inside Spring Boot
+tasks.named('bootJar') {
+  dependsOn ':html:dist'
+
+  from(rootProject.file('html/build/dist')) {
+    into 'BOOT-INF/classes/static'
+    exclude 'WEB-INF/**'
+  }
+}
+
+// Creates the Elastic Beanstalk deployment package
+tasks.register('deploymentZip', Zip) {
+  dependsOn tasks.named('bootJar')
+
+  archiveFileName.set('king-of-the-road.zip')
+  destinationDirectory.set(layout.buildDirectory.dir('deployment'))
+
+  // Include the executable Spring Boot JAR
+  from(tasks.named('bootJar')) {
+    rename { 'application.jar' }
+  }
+
+  // Include Elastic Beanstalk configuration files
+  from(rootProject.file('deployment')) {
+    include 'Procfile'
+    include '.platform/**'
+    include 'templates/**'
+  }
+
+  // Restore HTTPS configuration after environment updates
+  from(rootProject.file('deployment/.platform/hooks/postdeploy')) {
+    into '.platform/confighooks/postdeploy'
+    include '01_setup_ssl.sh'
+  }
+
+}

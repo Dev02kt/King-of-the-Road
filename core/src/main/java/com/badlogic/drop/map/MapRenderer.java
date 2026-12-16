@@ -2,10 +2,12 @@ package com.badlogic.drop.map;
 
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.MathUtils;
+import java.util.EnumMap;
 
 public class MapRenderer {
 
-    private static final float OBSTACLE_SIZE = 10f;
+    private static final float OBSTACLE_SIZE = Obstacle.SIZE;
 
     // Road textures
     private Texture vertical;
@@ -18,10 +20,11 @@ public class MapRenderer {
     // Obstacle textures
     private Texture cone;
     private Texture crate;
-    private Texture orangeThing;
+    private Texture drum;
     private Texture tires;
     private Texture barricade;
     private Texture oilSpill;
+    private final EnumMap<RoadType, RoadMask> roadMasks = new EnumMap<>(RoadType.class);
 
     public MapRenderer(){
 
@@ -33,13 +36,51 @@ public class MapRenderer {
         downRight = new Texture("environment/DOWN_RIGHT.png");
         downLeft = new Texture("environment/DOWN_LEFT.png");
 
+        for (RoadType type : RoadType.values()) {
+            roadMasks.put(
+                type,
+                new RoadMask("environment/" + type.name() + ".png")
+            );
+        }        
+    
         // Initialize obstacle textures
         cone = new Texture("environment/CONE.png");
         crate = new Texture("environment/CRATE.png");
-        orangeThing = new Texture("environment/ORANGE_THING.png");
+        drum = new Texture("environment/DRUM.png");
         tires = new Texture("environment/TIRES.png");
         barricade = new Texture("environment/BARRICADE.png");
         oilSpill = new Texture("environment/OIL_SPILL.png");
+    }
+
+    public boolean isOnRoad(GameMap map, float x, float y) {
+
+        int squareSize = map.getSquareSize();
+
+        // Find the grid coordinates underneath the car.
+        int tileX = MathUtils.floor(x / squareSize);
+        int tileY = MathUtils.floor(y / squareSize);
+
+        // Find the car's position within that tile.
+        float localX = x - tileX * squareSize;
+        float localY = y - tileY * squareSize;
+
+        // Find the road segment underneath the car.
+        for (RoadSegment segment : map.getRoads()) {
+
+            if (segment.getX() == tileX &&
+                segment.getY() == tileY) {
+
+                RoadMask mask = roadMasks.get(segment.getType());
+
+                if (mask != null &&
+                    mask.isOnRoad(localX, localY, squareSize)) {
+                    return true;
+                }
+            }
+        }
+
+        // No road underneath the car.
+        return false;
     }
 
     public void render(SpriteBatch spriteBatch, GameMap map){
@@ -96,6 +137,11 @@ public class MapRenderer {
         // Render obstacles
         for(Obstacle obstacle : map.getObstacles()){
 
+            // Skip obstacles a car has already smashed
+            if(!obstacle.isActive()){
+                continue;
+            }
+
             float obstacleX = obstacle.getX() - OBSTACLE_SIZE / 2f;
             float obstacleY = obstacle.getY() - OBSTACLE_SIZE / 2f;
 
@@ -111,8 +157,8 @@ public class MapRenderer {
                         OBSTACLE_SIZE, OBSTACLE_SIZE);
                     break;
 
-                case ORANGE_THING:
-                    spriteBatch.draw(orangeThing, obstacleX, obstacleY,
+                case DRUM:
+                    spriteBatch.draw(drum, obstacleX, obstacleY,
                         OBSTACLE_SIZE, OBSTACLE_SIZE);
                     break;
 
@@ -150,9 +196,15 @@ public class MapRenderer {
         // Dispose obstacle textures
         cone.dispose();
         crate.dispose();
-        orangeThing.dispose();
+        drum.dispose();
         tires.dispose();
         barricade.dispose();
         oilSpill.dispose();
+
+        for (RoadMask mask : roadMasks.values()) {
+            mask.dispose();
+        }
+        roadMasks.clear();
+        
     }
 }

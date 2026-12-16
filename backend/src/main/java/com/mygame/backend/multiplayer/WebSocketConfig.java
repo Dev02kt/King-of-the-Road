@@ -9,11 +9,15 @@ import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
+import org.springframework.beans.factory.annotation.Value;
 
 
 @Configuration
 @EnableWebSocket
 public class WebSocketConfig implements WebSocketConfigurer {
+
+    @Value("${app.allowed-origins}")
+    private String[] allowedOrigins;
 
     // "/KOTR" is the URL route registered with the server
     // it's a websocket endpoint that listens for connections
@@ -27,7 +31,8 @@ public class WebSocketConfig implements WebSocketConfigurer {
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        registry.addHandler(gameWebSocketHandler(), "/KOTR").setAllowedOrigins("http://127.0.0.1:8080");
+        registry.addHandler(gameWebSocketHandler(), "/KOTR")
+            .setAllowedOrigins(allowedOrigins);
     }
 
     // a bean is an object that spring boot creates and manages

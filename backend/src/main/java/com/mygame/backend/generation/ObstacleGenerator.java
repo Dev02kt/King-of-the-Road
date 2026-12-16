@@ -9,15 +9,16 @@ public class ObstacleGenerator {
     private final ArrayList<Obstacle> obstacles = new ArrayList<>();
 
     private final int squareSize;
-    private static final float OBSTACLE_SIZE = 10f;
-    private static final float SPAWN_CHANCE = 0.75f;
+    private static final float OBSTACLE_SIZE = 20f;
+    private static final float SPAWN_CHANCE = 2.5f;
+    private static final int SAFE_START_SEGMENTS = 3; // the car spawns within these first tiles
 
     private ObstacleType generateType(){
         /*
             Different Types:
             CONE
             CRATE
-            ORANGE_THING
+            DRUM
             TIRES
             BARRICADE
             OIL_SPILL
@@ -34,7 +35,7 @@ public class ObstacleGenerator {
                 return ObstacleType.CRATE;
 
             case 2:
-                return ObstacleType.ORANGE_THING;
+                return ObstacleType.DRUM;
 
             case 3:
                 return ObstacleType.TIRES;
@@ -61,6 +62,11 @@ public class ObstacleGenerator {
         float halfObstacle = OBSTACLE_SIZE / 2f;
 
         for(int i = 0; i < track.getPoints().size(); i++){
+            // Keeping the first few tiles clear since the car spawns on one of them
+            if(i < SAFE_START_SEGMENTS){
+                continue;
+            }
+
             RoadType roadType = track.classifyRoadSegment(i);
 
             // Skipping if it isn't a straight road

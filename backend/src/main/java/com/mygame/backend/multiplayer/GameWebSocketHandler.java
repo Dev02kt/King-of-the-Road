@@ -1,5 +1,6 @@
 package com.mygame.backend.multiplayer;
 
+import com.mygame.backend.generation.GameMapGenerator;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -24,6 +25,7 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
     private final LobbyManager lobbyManager = new LobbyManager();
     private final ScheduledExecutorService countdownScheduler = Executors.newSingleThreadScheduledExecutor();
     private final JsonMapper mapper = JsonMapper.builder().build();
+    private final GameMapGenerator mapGenerator = new GameMapGenerator();
 
     // a websocket session represents an established connection
     // (if someone opens two tabs, that's two sessions, so two players here is two sessions)
@@ -56,6 +58,10 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
                             lobbyManager.removeLobby(lobby);
                         } else {
                             publishRoster(lobby, null, "LOBBY_UPDATED");
+                            // Racers remove this player's car from their screens
+                            for (Player member : lobby.getPlayers()) {
+                                send(member, Map.of("type", "PLAYER_LEFT", "id", player.getId()));
+                            }
                         }
                     }
                 }
@@ -71,6 +77,28 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
         String request = message.getPayload();
+
+        // A racer's position, about 20 times a second: "STATE x y heading"
+        if (request.startsWith("STATE ")) {
+            relayCarState(session, request);
+            return;
+        }
+
+        // A racer smashed obstacle number n (same list order for everyone): "HIT n"
+        if (request.startsWith("HIT ")) {
+            relayObstacleHit(session, request);
+            return;
+        }
+
+        // A racer ran out of gas tanks and exploded
+        if ("DESTROYED".equals(request)) {
+            Player player = players.get(session.getId());
+            if (player != null) {
+                relayToLobby(player, Map.of("type", "PLAYER_DESTROYED", "id", player.getId()));
+            }
+            return;
+        }
+
         boolean create = "CREATE_LOBBY".equals(request);
         boolean join = "JOIN_LOBBY".equals(request) || request.startsWith("JOIN_LOBBY ");
         boolean start = "START_RACE".equals(request);
@@ -140,6 +168,62 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
         }
     }
 
+    // Passes one player's car position on to everyone else in their lobby
+    private void relayCarState(WebSocketSession session, String request) {
+        Player player = players.get(session.getId());
+        if (player == null) return;
+
+        String[] parts = request.split(" ");
+        if (parts.length != 5) return;   // "STATE x y heading car"
+
+        float x, y, heading;
+        int car;   // which car the player picked (CarSkin index on the client)
+        try {
+            x = Float.parseFloat(parts[1]);
+            y = Float.parseFloat(parts[2]);
+            heading = Float.parseFloat(parts[3]);
+            car = Integer.parseInt(parts[4]);
+        } catch (NumberFormatException e) {
+            return;
+        }
+        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(heading)) return;
+        if (car < 0 || car > 15) return;
+
+        relayToLobby(player, Map.of("type", "PLAYER_STATE", "id", player.getId(),
+            "x", x, "y", y, "heading", heading, "car", car));
+    }
+
+    // Passes "obstacle n was smashed" on to everyone else in the lobby
+    private void relayObstacleHit(WebSocketSession session, String request) {
+        Player player = players.get(session.getId());
+        if (player == null) return;
+
+        int index;
+        try {
+            index = Integer.parseInt(request.substring("HIT ".length()).trim());
+        } catch (NumberFormatException e) {
+            return;
+        }
+        if (index < 0 || index > 100000) return;
+
+        relayToLobby(player, Map.of("type", "OBSTACLE_HIT", "index", index));
+    }
+
+    // Sends a race message to every other player in the sender's lobby, once the race has started
+    private void relayToLobby(Player sender, Map<String, ?> message) {
+        Lobby lobby;
+        synchronized (sender) {
+            lobby = sender.getLobby();
+        }
+        if (lobby == null || !lobby.hasStartedCountdown()) return;
+
+        for (Player member : lobby.getPlayers()) {
+            if (member != sender) {
+                send(member, message);
+            }
+        }
+    }
+
     private void publishCountdown(Lobby lobby) {
         synchronized (lobby) {
             List<Player> members = lobby.getPlayers();
@@ -148,7 +232,8 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
             // Read the clock once so every player in this lobby gets the same number.
             int seconds = lobby.getCountdownSecondsRemaining();
             Map<String, ?> message = seconds == 0
-                ? Map.of("type", "RACE_STARTED")
+                // One track for the whole lobby, so every player races the same map
+                ? Map.of("type", "RACE_STARTED", "map", mapGenerator.generateMap())
                 : Map.of("type", "COUNTDOWN_TICK", "secondsRemaining", seconds);
             for (Player member : members) {
                 send(member, message);

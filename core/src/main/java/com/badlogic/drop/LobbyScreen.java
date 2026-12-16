@@ -1,7 +1,11 @@
 package com.badlogic.drop;
 
+import com.badlogic.drop.audio.MusicTrack;
+import com.badlogic.drop.audio.Sfx;
+import com.badlogic.drop.map.GameMap;
 import com.badlogic.drop.multiplayer.GameScreen;
 import com.badlogic.drop.multiplayer.LobbyCreatedResponse;
+import com.badlogic.drop.ui.ButtonLook;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
@@ -28,6 +32,8 @@ public class LobbyScreen extends ScreenAdapter{
 
     private final Texture grass;
     private final Texture panelTexture;
+    private final Texture buttonPanel;   // the Start race button: see-through black...
+    private final Texture buttonHover;   // ...turning see-through white on hover
     private final BitmapFont font;
     private final Main game;
     private final TextButton startButton;
@@ -93,10 +99,12 @@ public class LobbyScreen extends ScreenAdapter{
         // the style for the button
         TextButton.TextButtonStyle buttonStyle = new TextButton.TextButtonStyle();
         buttonStyle.font = font;
-        buttonStyle.fontColor = Color.BLACK;
+        buttonStyle.fontColor = Color.WHITE;   // black text is unreadable on the dark panel
         buttonStyle.disabledFontColor = Color.DARK_GRAY;
-        buttonStyle.up = new TextureRegionDrawable(panelTexture).tint(Color.LIGHT_GRAY);
-        buttonStyle.down = new TextureRegionDrawable(panelTexture).tint(Color.DARK_GRAY);
+        buttonPanel = ButtonLook.solidColor(ButtonLook.PANEL);
+        buttonHover = ButtonLook.solidColor(ButtonLook.HOVER);
+        buttonStyle.up = new TextureRegionDrawable(buttonPanel);
+        buttonStyle.over = new TextureRegionDrawable(buttonHover);
         buttonStyle.disabled = new TextureRegionDrawable(panelTexture).tint(Color.DARK_GRAY);
 
         // creating the button itself
@@ -111,6 +119,7 @@ public class LobbyScreen extends ScreenAdapter{
                 if(startButton.isDisabled() || countDownStarted){
                     return;
                 }
+                game.getAudio().playExact(Sfx.UI_CLICK);   // only when the click does something
 
                 if (!game.requestStartGame()) {
                     countDownLabel.setText("Could not send start request. Check your connection.");
@@ -197,13 +206,14 @@ public class LobbyScreen extends ScreenAdapter{
         countDownLabel.setText("Race starts in " + seconds);
     }
 
-    public void startRace() {
-        game.setScreen(new GameScreen());
+    public void startRace(GameMap map) {
+        game.setScreen(new GameScreen(game, map));
         dispose();
     }
 
     @Override
     public void show() {
+        game.getAudio().playMusic(MusicTrack.LOBBY);  // crossfades from the menu music
         Gdx.input.setInputProcessor(stage);
     }
 
@@ -228,6 +238,8 @@ public class LobbyScreen extends ScreenAdapter{
         stage.dispose();
         font.dispose();
         panelTexture.dispose();
+        buttonPanel.dispose();
+        buttonHover.dispose();
         grass.dispose();
     }
 }

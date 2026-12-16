@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Random;
 
 public class GameMapGenerator {
-    private static final int SQUARE_SIZE = 50;
+    private static final int SQUARE_SIZE = 125; // previouslly set to 50
     private final Random random = new Random();
 
     public GameMap generateMap(){

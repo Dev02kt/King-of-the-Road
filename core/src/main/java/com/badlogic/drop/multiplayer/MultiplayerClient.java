@@ -1,5 +1,7 @@
 package com.badlogic.drop.multiplayer;
 
+import com.badlogic.drop.map.GameMap;
+import com.badlogic.drop.map.MapParser;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
@@ -12,7 +14,7 @@ public class MultiplayerClient {
     private WebSocket socket;
     private final Consumer<LobbyCreatedResponse> rosterChanged;
     private final Consumer<Integer> countdownTick;
-    private final Runnable raceStarted;
+    private final Consumer<GameMap> raceStarted;
     private LobbyListener pending;
 
     public interface LobbyListener {
@@ -20,7 +22,50 @@ public class MultiplayerClient {
         void failed(String reason);
     }
 
-    public MultiplayerClient(Consumer<LobbyCreatedResponse> rosterChanged, Consumer<Integer> countdownTick, Runnable raceStarted) {
+    // The race screen listens for the other players' cars
+    public interface RaceListener {
+        void playerMoved(String id, float x, float y, float heading, int car);
+        void playerLeft(String id);
+        void obstacleHit(int index);
+        void playerDestroyed(String id);
+    }
+
+    private RaceListener raceListener;
+
+    public void setRaceListener(RaceListener listener) {
+        raceListener = listener;
+    }
+
+    /** Sends this player's car position (and which car they picked) to the others in the lobby. */
+    public void sendCarState(float x, float y, float heading, int car) {
+        if (socket == null || !socket.isOpen()) return;
+        try {
+            socket.send("STATE " + x + " " + y + " " + heading + " " + car);
+        } catch (RuntimeException e) {
+            // one lost update is fine; the next follows
+        }
+    }
+
+    /** Tells the others that this player smashed obstacle number index. */
+    public void sendObstacleHit(int index) {
+        sendQuietly("HIT " + index);
+    }
+
+    /** Tells the others that this player's car exploded. */
+    public void sendDestroyed() {
+        sendQuietly("DESTROYED");
+    }
+
+    private void sendQuietly(String message) {
+        if (socket == null || !socket.isOpen()) return;
+        try {
+            socket.send(message);
+        } catch (RuntimeException e) {
+            Gdx.app.error("Multiplayer", "Could not send: " + message, e);
+        }
+    }
+
+    public MultiplayerClient(Consumer<LobbyCreatedResponse> rosterChanged, Consumer<Integer> countdownTick, Consumer<GameMap> raceStarted) {
         this.rosterChanged = rosterChanged;
         this.countdownTick = countdownTick;
         this.raceStarted = raceStarted;
@@ -65,8 +110,8 @@ public class MultiplayerClient {
         }
     }
 
-    public void connect() {
-        socket = WebSockets.newSocket("ws://localhost:8081/KOTR");
+    public void connect(String webSocketUrl) {
+        socket = WebSockets.newSocket(webSocketUrl);
         socket.addListener(new WebSocketAdapter() {
             @Override
             public boolean onMessage(WebSocket webSocket, String packet) {
@@ -121,7 +166,32 @@ public class MultiplayerClient {
                 countdownTick.accept(message.getInt("secondsRemaining"));
                 break;
             case "RACE_STARTED":
-                raceStarted.run();
+                try {
+                    raceStarted.accept(new MapParser().parseMap(message.get("map")));
+                } catch (RuntimeException e) {
+                    Gdx.app.error("Multiplayer", "Could not read the race map.", e);
+                }
+                break;
+            case "PLAYER_STATE":
+                if (raceListener != null) {
+                    raceListener.playerMoved(message.getString("id"),
+                        message.getFloat("x"), message.getFloat("y"), message.getFloat("heading"), message.getInt("car", 0));
+                }
+                break;
+            case "OBSTACLE_HIT":
+                if (raceListener != null) {
+                    raceListener.obstacleHit(message.getInt("index"));
+                }
+                break;
+            case "PLAYER_DESTROYED":
+                if (raceListener != null) {
+                    raceListener.playerDestroyed(message.getString("id"));
+                }
+                break;
+            case "PLAYER_LEFT":
+                if (raceListener != null) {
+                    raceListener.playerLeft(message.getString("id"));
+                }
                 break;
             case "PLAYER_COUNT":
                 Gdx.app.log("Multiplayer", "Players online: " + message.getInt("count"));

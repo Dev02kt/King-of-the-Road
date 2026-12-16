@@ -1,6 +1,10 @@
 package com.badlogic.drop;
 
+import com.badlogic.drop.audio.AudioManager;
+import com.badlogic.drop.audio.MusicTrack;
+import com.badlogic.drop.audio.Sfx;
 import com.badlogic.drop.multiplayer.MultiplayerClient;
+import com.badlogic.drop.ui.ButtonLook;
 import com.badlogic.drop.multiplayer.LobbyCreatedResponse;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.ScreenAdapter;
@@ -23,14 +27,23 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 
 public class MainMenuScreen extends ScreenAdapter {
     private final Stage stage;
+    private final AuthService authService;
+    private final Table accountButtons = new Table();
+    private final Label signedIn;
     private final BitmapFont font;
-    private final Texture buttonBackground;
+    private final Texture buttonBackground;   // solid gray, for the lobby code box
+    private final Texture buttonPanel;        // every button: see-through black...
+    private final Texture buttonHover;        // ...turning see-through white on hover
     private boolean requestPending;
+    private final AudioManager audio;   // for the button click sound
 
     private final Texture grassTexture;
     private final Texture titleTexture;
 
     public MainMenuScreen(Main game) {
+        authService = game.getAuthService();
+        audio = game.getAudio();
+        game.getAudio().playMusic(MusicTrack.MENU);   // starts on the first click (browser rule)
         stage = new Stage(new ScreenViewport());
         font = new BitmapFont();
 
@@ -44,7 +57,10 @@ public class MainMenuScreen extends ScreenAdapter {
         TextButton.TextButtonStyle buttonStyle = new TextButton.TextButtonStyle();
         buttonStyle.font = font;
         buttonStyle.fontColor = Color.WHITE;
-        buttonStyle.up = new TextureRegionDrawable(buttonBackground);
+        buttonPanel = ButtonLook.solidColor(ButtonLook.PANEL);
+        buttonHover = ButtonLook.solidColor(ButtonLook.HOVER);
+        buttonStyle.up = new TextureRegionDrawable(buttonPanel);
+        buttonStyle.over = new TextureRegionDrawable(buttonHover);
 
         grassTexture = loadSoftGrass();
         Image grass = new Image(grassTexture);
@@ -69,16 +85,46 @@ public class MainMenuScreen extends ScreenAdapter {
         joinLobby.getLabel().setFontScale(1.5f);
         table.add(createLobby).prefWidth(250f).height(66f).padRight(12f);
         table.add(joinLobby).prefWidth(250f).height(66f);
+        table.row();
+
+        TextButton changeCar = new TextButton("Change Car", buttonStyle);
+        changeCar.getLabel().setFontScale(1.2f);
+        table.add(changeCar).colspan(2).prefWidth(250f).height(50f).padTop(12f);
         stage.addActor(table);
 
+        // Keep account controls independent of the centered lobby buttons.
+        accountButtons.setFillParent(true);
+        accountButtons.top().right();
+        accountButtons.padTop(16f).padRight(16f);
+
+        TextButton signUp = new TextButton("Sign Up", buttonStyle);
+        TextButton logIn = new TextButton("Log In", buttonStyle);
+
+        // Adding the buttons we just implemented to the table
+        accountButtons.add(signUp).size(112f, 44f).padBottom(8f);
+        accountButtons.row(); // Adding this makes the buttons vertical instead of horizontal, comment out for horizontal
+        accountButtons.add(logIn).size(112f, 44f);
+        table.addActor(accountButtons);
+
+        onClick(signUp, authService::signUp);
+        onClick(logIn, authService::logIn);
+
+        Label.LabelStyle labelStyle = new Label.LabelStyle(font, Color.WHITE);
+        signedIn = new Label("Signed in", labelStyle);
+        Table accountStatus = new Table();
+        accountStatus.setFillParent(true);
+        accountStatus.top().right().pad(16f);
+        accountStatus.add(signedIn);
+        table.addActor(accountStatus);
+
+        // This in charge of showing the lobby-code form allowing for a user to enter and join a lobby /////////
         Table form = new Table();
         form.setFillParent(true);
         form.setVisible(false);
-        Label.LabelStyle labelStyle = new Label.LabelStyle(font, Color.WHITE);
         TextField.TextFieldStyle fieldStyle = new TextField.TextFieldStyle();
         fieldStyle.font = font;
         fieldStyle.fontColor = Color.WHITE;
-        fieldStyle.background = buttonStyle.up;
+        fieldStyle.background = new TextureRegionDrawable(buttonBackground);   // code box stays solid gray
         TextureRegionDrawable cursor = new TextureRegionDrawable(buttonBackground);
         fieldStyle.cursor = cursor.tint(Color.WHITE);
         fieldStyle.cursor.setMinWidth(2);
@@ -122,6 +168,14 @@ public class MainMenuScreen extends ScreenAdapter {
             createLobby.setText("Creating...");
             game.requestCreateLobby(listener);
         });
+        onClick(changeCar, () -> {
+            if (requestPending) return;
+            // Switch screens on the next frame, not in the middle of the stage handling this click
+            Gdx.app.postRunnable(() -> {
+                game.setScreen(new CarSelectScreen(game));
+                MainMenuScreen.this.dispose();
+            });
+        });
         onClick(joinLobby, () -> {
             if (requestPending) return;
             table.setVisible(false);
@@ -155,10 +209,12 @@ public class MainMenuScreen extends ScreenAdapter {
         Gdx.input.setInputProcessor(stage);
     }
 
+
     private void onClick(TextButton button, Runnable action) {
         button.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
+                audio.playExact(Sfx.UI_CLICK);   // every menu button clicks
                 action.run();
             }
         });
@@ -184,6 +240,10 @@ public class MainMenuScreen extends ScreenAdapter {
     public void render(float delta) {
         // Clear the previous frame before updating and drawing the menu.
         ScreenUtils.clear(Color.BLACK);
+        // The token exchange can finish after this screen opens. Restore the buttons on expiry.
+        boolean loggedIn = authService.isLoggedIn();
+        accountButtons.setVisible(!loggedIn);
+        signedIn.setVisible(loggedIn);
         stage.act(delta);
         // The map renderer also uses a viewport. Draw UI with the same viewport used for input.
         stage.getViewport().apply();
@@ -200,6 +260,8 @@ public class MainMenuScreen extends ScreenAdapter {
         stage.dispose();
         font.dispose();
         buttonBackground.dispose();
+        buttonPanel.dispose();
+        buttonHover.dispose();
         grassTexture.dispose();
         titleTexture.dispose();
     }
