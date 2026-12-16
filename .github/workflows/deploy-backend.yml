@@ -1,13 +1,10 @@
-name: King of the Road CI/CD
+name: Backend CI/CD
 
+# Defines the branch where the CD will occur
 on:
   push:
     branches:
       - main
-      - feature/elastic-beanstalk-hosting
-
-permissions:
-  contents: read
 
 jobs:
   build:
@@ -26,41 +23,30 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+        # Creates the backend JAR file
+      - name: Build Spring Boot backend
+        run: bash ./gradlew :backend:clean :backend:bootJar
+
       - name: Run backend tests
-        run: bash ./gradlew :backend:clean :backend:test
+        run: bash ./gradlew :backend:test
 
-      - name: Build full-stack deployment ZIP
-        run: bash ./gradlew :backend:deploymentZip
-
-      - name: Validate deployment package
-        run: |
-          ZIP_FILE="backend/build/deployment/king-of-the-road.zip"
-          unzip -t "$ZIP_FILE"
-          unzip -Z1 "$ZIP_FILE" | grep -Fx 'application.jar'
-          unzip -Z1 "$ZIP_FILE" | grep -Fx 'Procfile'
-          unzip -Z1 "$ZIP_FILE" | grep -Fx 'templates/https.conf.template'
-          unzip -Z1 "$ZIP_FILE" | grep -Fx '.platform/hooks/postdeploy/01_setup_ssl.sh'
-          unzip -Z1 "$ZIP_FILE" | grep -Fx '.platform/confighooks/postdeploy/01_setup_ssl.sh'
-          unzip -Z1 "$ZIP_FILE" | grep -Fx '.platform/nginx/conf.d/elasticbeanstalk/01_letsencrypt.conf'
-
-      - name: Upload deployment ZIP to GitHub
+      - name: Upload backend JAR to GitHub (optional)
         uses: actions/upload-artifact@v7
         with:
-          name: king-of-the-road-fullstack
-          path: backend/build/deployment/king-of-the-road.zip
+          name: king-of-the-road-backend
+          path: backend/build/libs/*.jar
           if-no-files-found: error
-          retention-days: 7
 
+        # Configures access keys for communication with AWS
       - name: Configure AWS Credentials
-        if: github.ref == 'refs/heads/main'
         uses: aws-actions/configure-aws-credentials@v6
         with:
           aws-region: us-east-2
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
-      - name: Upload deployment ZIP to S3
-        if: github.ref == 'refs/heads/main'
+      # Avoids plain JAR
+      - name: Upload JAR to S3 for CodePipeline
         run: |
-          aws s3 cp backend/build/deployment/king-of-the-road.zip \
-            s3://elasticbeanstalk-us-east-2-192216147898/king-of-the-road.zip
+          JAR_FILE=$(ls backend/build/libs/*.jar | grep -v "plain" | head -n 1)
+          aws s3 cp "$JAR_FILE" s3://elasticbeanstalk-us-east-2-192216147898/king-of-the-road-backend.jar

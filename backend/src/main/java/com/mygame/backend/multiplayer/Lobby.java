@@ -17,15 +17,36 @@ public class Lobby {
 
     public Lobby(Player partyLeader) {
         lobbyCode = ThreadLocalRandom.current().nextInt(100000, 1000000);
+        partyLeader.setPlayerIndex(1); // host will always be 1
         lobbyPlayers.add(partyLeader);
     }
 
     public synchronized boolean playerJoin(Player player) {
         // Capacity and insertion must be checked together when two sessions request the last slot.
-        if (lobbyPlayers.isEmpty() || lobbyPlayers.size() >= MAX_PLAYERS || lobbyPlayers.contains(player)) {
+
+        if (lobbyPlayers.isEmpty() ||
+            lobbyPlayers.size() >= MAX_PLAYERS ||
+            lobbyPlayers.contains(player)) {
             return false;
         }
-        return lobbyPlayers.add(player);
+
+        for (int i = 1; i <= MAX_PLAYERS; i++) {
+            boolean occupied = false;
+
+            for (Player member : lobbyPlayers) {
+                if (member.getPlayerIndex() == i) {
+                    occupied = true;
+                    break;
+                }
+            }
+
+            if (!occupied) {
+                player.setPlayerIndex(i);
+                return lobbyPlayers.add(player);
+            }
+        }
+
+        return false;
     }
 
     /*

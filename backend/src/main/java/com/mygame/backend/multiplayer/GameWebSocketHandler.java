@@ -174,23 +174,40 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
         if (player == null) return;
 
         String[] parts = request.split(" ");
-        if (parts.length != 5) return;   // "STATE x y heading car"
+        if (parts.length != 6) return;
 
-        float x, y, heading;
-        int car;   // which car the player picked (CarSkin index on the client)
+        float x, y, heading, progress;
+        int car;
+
         try {
             x = Float.parseFloat(parts[1]);
             y = Float.parseFloat(parts[2]);
             heading = Float.parseFloat(parts[3]);
             car = Integer.parseInt(parts[4]);
+            progress = Float.parseFloat(parts[5]);
         } catch (NumberFormatException e) {
             return;
         }
-        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(heading)) return;
+
+        if (!Float.isFinite(x) ||
+            !Float.isFinite(y) ||
+            !Float.isFinite(heading) ||
+            !Float.isFinite(progress)) return;
+
         if (car < 0 || car > 15) return;
 
-        relayToLobby(player, Map.of("type", "PLAYER_STATE", "id", player.getId(),
-            "x", x, "y", y, "heading", heading, "car", car));
+        progress = Math.max(0f, Math.min(100f, progress));
+
+        relayToLobby(player, Map.of(
+            "type", "PLAYER_STATE",
+            "id", player.getId(),
+            "x", x,
+            "y", y,
+            "heading", heading,
+            "car", car,
+            "playerIndex", player.getPlayerIndex(),
+            "progress", progress
+        ));
     }
 
     // Passes "obstacle n was smashed" on to everyone else in the lobby

@@ -24,6 +24,7 @@ public class MapRenderer {
     private Texture tires;
     private Texture barricade;
     private Texture oilSpill;
+    private Texture finishStartLine;
     private final EnumMap<RoadType, RoadMask> roadMasks = new EnumMap<>(RoadType.class);
 
     public MapRenderer(){
@@ -35,6 +36,7 @@ public class MapRenderer {
         upLeft = new Texture("environment/UP_LEFT.png");
         downRight = new Texture("environment/DOWN_RIGHT.png");
         downLeft = new Texture("environment/DOWN_LEFT.png");
+        finishStartLine = new Texture("environment/finish_start_line.png");
 
         for (RoadType type : RoadType.values()) {
             roadMasks.put(
@@ -83,7 +85,32 @@ public class MapRenderer {
         return false;
     }
 
-    public void render(SpriteBatch spriteBatch, GameMap map){
+    public void drawFinishLine(SpriteBatch batch, GameMap map, TrackProgress progress)
+    {
+        float width = map.getSquareSize();
+        float height = width * finishStartLine.getHeight() / finishStartLine.getWidth();
+
+        batch.draw(
+            finishStartLine,
+            progress.getStartX() - width / 2f,
+            progress.getStartY() - height / 2f,
+            width / 2f,
+            height / 2f,
+            width,
+            height,
+            1f,
+            1f,
+            progress.getStartAngle() - 90f,
+            0,
+            0,
+            finishStartLine.getWidth(),
+            finishStartLine.getHeight(),
+            false,
+            false
+        );
+    }
+
+    public void render(SpriteBatch spriteBatch, GameMap map, TrackProgress progress){
 
         int squareSize = map.getSquareSize();
 
@@ -133,6 +160,9 @@ public class MapRenderer {
                     break;
             }
         }
+
+        // render finish/start line
+        drawFinishLine(spriteBatch, map, progress);
 
         // Render obstacles
         for(Obstacle obstacle : map.getObstacles()){
@@ -192,6 +222,7 @@ public class MapRenderer {
         upLeft.dispose();
         downRight.dispose();
         downLeft.dispose();
+        finishStartLine.dispose();
 
         // Dispose obstacle textures
         cone.dispose();

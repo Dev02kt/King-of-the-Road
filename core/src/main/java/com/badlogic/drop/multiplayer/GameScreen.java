@@ -31,6 +31,7 @@ import com.badlogic.gdx.utils.ObjectMap;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
 
 // The race itself: map, car, countdown light, cameras, and the car's sounds.
 // The lobby opens this screen once the server says the race has started.
@@ -75,6 +76,8 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
     private final Texture explosionSheet;
     private OrthographicCamera camera;
     private ExtendViewport viewport;   // fills the whole window; shows more world instead of black bars
+
+    private final BitmapFont remoteCarFont;
 
     private final GasTankBar gasTankBar;
 
@@ -144,6 +147,10 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
         if(vehicleSpawned){
             updateCamera();
         }
+
+        remoteCarFont = new BitmapFont();
+        remoteCarFont.getData().setScale(0.4f * WorldScale.FACTOR);
+        remoteCarFont.setUseIntegerPositions(false);
     }
 
     @Override
@@ -204,6 +211,11 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
                     playerCar.getCenterX(),
                     playerCar.getCenterY(),
                     playerCar.isOnRoad()
+                );
+
+                playerCar.setLapProgress(
+                    trackProgress.getCurrentLap(),
+                    trackProgress.isFinished()
                 );
 
                 playerCar.setTrackPercentage(
@@ -363,9 +375,10 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
                 }
             }
 
-            mapRenderer.render(spriteBatch, currentMap);
+            mapRenderer.render(spriteBatch, currentMap, trackProgress);
+
             for (RemoteCar remote : remoteCars.values()) {
-                remote.draw(spriteBatch);
+                remote.draw(spriteBatch, remoteCarFont);
             }
             if(vehicleSpawned){
                 playerCar.draw(spriteBatch);
@@ -375,12 +388,25 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
         spriteBatch.end();
 
         // ---- HUD pass: things fixed to the screen, drawn on top of the world ----
+
         hudViewport.apply();
         spriteBatch.setProjectionMatrix(hudViewport.getCamera().combined);
         spriteBatch.begin();
 
         if(vehicleSpawned){
             countdownLight.draw(spriteBatch, hudViewport.getWorldWidth(), hudViewport.getWorldHeight());
+
+            playerCar.drawHUD(
+                spriteBatch,
+                hudViewport.getWorldWidth(),
+                hudViewport.getWorldHeight()
+            );
+
+            playerCar.drawLeaderboard(
+                spriteBatch,
+                hudViewport.getWorldHeight(),
+                remoteCars.values()
+            );
         }
 
         spriteBatch.end();
@@ -401,11 +427,19 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
     }
 
     // Tells the other players where our car is, STATE_SEND_INTERVAL seconds apart
-    private void sendCarState(float delta){
+    private void sendCarState(float delta) {
         stateSendTimer += delta;
-        if(stateSendTimer >= STATE_SEND_INTERVAL){
+
+        if (stateSendTimer >= STATE_SEND_INTERVAL) {
             stateSendTimer = 0f;
-            network.sendCarState(playerCar.getCenterX(), playerCar.getCenterY(), playerCar.getHeading(), mySkin.ordinal());
+
+            network.sendCarState(
+                playerCar.getCenterX(),
+                playerCar.getCenterY(),
+                playerCar.getHeading(),
+                mySkin.ordinal(),
+                playerCar.getTrackPercentage()
+            );
         }
     }
 
@@ -442,13 +476,23 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
 
     // Another player's position arrived: create their car the first time, then move it
     @Override
-    public void playerMoved(String id, float x, float y, float heading, int car){
+    public void playerMoved(String id, float x, float y, float heading,
+                            int car, int playerIndex, float progress) {
+
         RemoteCar remote = remoteCars.get(id);
-        if(remote == null){
-            remote = new RemoteCar(carTextures[CarSkin.fromIndex(car).ordinal()], explosionAnimation, x, y, heading);
+
+        if (remote == null) {
+            remote = new RemoteCar(
+                carTextures[CarSkin.fromIndex(car).ordinal()],
+                explosionAnimation,
+                x, y, heading, playerIndex
+            );
+
             remoteCars.put(id, remote);
         }
+
         remote.moveTo(x, y, heading);
+        remote.setTrackPercentage(progress);
     }
 
     @Override
@@ -475,5 +519,6 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
         explosionSheet.dispose();
         background.dispose();
         playerCar.dispose();
+        remoteCarFont.dispose();
     }
 }
