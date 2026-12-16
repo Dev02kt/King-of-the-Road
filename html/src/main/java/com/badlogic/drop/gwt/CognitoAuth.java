@@ -17,7 +17,7 @@ public class CognitoAuth implements AuthService {
     // Public app client configuration. The callback must match Cognito exactly.
     private static final String DOMAIN = "https://us-east-2eois1qzbt.auth.us-east-2.amazoncognito.com";
     private static final String CLIENT_ID = "5e12k9n1hdokrti0ecevo37i6h";
-    private static final String REDIRECT_URI = "http://127.0.0.1:8080/index.html";
+    private static final String REDIRECT_URI = getRedirectUri();
     private static final String STATE_KEY = "kotr.oauth.state";
     private static final String VERIFIER_KEY = "kotr.oauth.verifier";
 
@@ -26,6 +26,25 @@ public class CognitoAuth implements AuthService {
     private String idToken;
     private long expiresAt;
     private boolean busy;
+
+    // Determines the Cognito callback URL based on the current environment
+    private static String getRedirectUri() {
+        String origin = Window.Location.getProtocol()
+            + "//" + Window.Location.getHost();
+
+        switch (origin) {
+            case "http://127.0.0.1:8080":
+            case "http://localhost:8080":
+            case "http://127.0.0.1:8081":
+            case "http://localhost:8081":
+            case "https://kingoftheroad.lol":
+            case "https://www.kingoftheroad.lol":
+                return origin + "/index.html";
+
+            default:
+                return null;
+        }
+    }
 
     public CognitoAuth() {
         // GwtLauncher creates this service on both normal launches and returns from Cognito.
@@ -49,8 +68,8 @@ public class CognitoAuth implements AuthService {
 
     private void openCognito(String endpoint) {
         if (busy) return;
-        if (!Window.Location.getHref().startsWith(REDIRECT_URI)) {
-            Window.alert("Open the game at " + REDIRECT_URI + " to sign in.");
+        if (REDIRECT_URI == null) {
+            Window.alert("Authentication is unavailable on this domain.");
             return;
         }
 
@@ -119,6 +138,7 @@ public class CognitoAuth implements AuthService {
     }
 
     private void handleCallback() {
+        if (REDIRECT_URI == null) return;
         String code = Window.Location.getParameter("code");
         String error = Window.Location.getParameter("error");
         if (code == null && error == null) return;
