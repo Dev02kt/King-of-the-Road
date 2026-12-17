@@ -7,7 +7,7 @@ import com.badlogic.gdx.math.MathUtils;
 
 public class TrackProgress {
 
-    public static final int MAX_LAPS = 1;
+    public static final int MAX_LAPS = 3;
 
     private int startIndex;
     private int nextIndex;
@@ -51,9 +51,7 @@ public class TrackProgress {
     {
         if (isFinished() || totalSegments == 0) return;
 
-        float distance =
-            (x - startX) * directionX +
-            (y - startY) * directionY;
+        float distance = (x - startX) * directionX + (y - startY) * directionY;
 
         int squareSize = map.getSquareSize();
 
@@ -64,8 +62,7 @@ public class TrackProgress {
         {
             RoadSegment nextSegment = map.getRoads().get(nextIndex);
 
-            if (tileX == nextSegment.getX() &&
-                tileY == nextSegment.getY())
+            if (tileX == nextSegment.getX() && tileY == nextSegment.getY())
             {
                 completedSegments++;
                 nextIndex = (nextIndex + 1) % totalSegments;
@@ -74,14 +71,9 @@ public class TrackProgress {
 
         RoadSegment start = map.getRoads().get(startIndex);
 
-        boolean crossedLine =
-            previousDistance < 0f && distance >= 0f;
+        boolean crossedLine = previousDistance < 0f && distance >= 0f;
 
-        if (onRoad &&
-            completedSegments >= totalSegments &&
-            tileX == start.getX() &&
-            tileY == start.getY() &&
-            crossedLine)
+        if (onRoad && completedSegments >= totalSegments && tileX == start.getX() && tileY == start.getY() && crossedLine)
         {
             completedLaps++;
             completedSegments = 0;
@@ -118,18 +110,14 @@ public class TrackProgress {
 
     public float getStartAngle()
     {
-        return MathUtils.atan2(directionY, directionX)
-            * MathUtils.radiansToDegrees;
+        return MathUtils.atan2(directionY, directionX) * MathUtils.radiansToDegrees;
     }
 
     public float getPercentage()
     {
         if (totalSegments == 0) return 0f;
         if (isFinished()) return 100f;
-
-        return (completedLaps +
-            (float) completedSegments / totalSegments)
-            / MAX_LAPS * 100f;
+        return (completedLaps + (float) completedSegments / totalSegments) / MAX_LAPS * 100f;
     }
 
     public boolean isFinished()
