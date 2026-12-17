@@ -111,7 +111,7 @@ public class RemoteCar {
 
     public void draw(SpriteBatch batch, BitmapFont font) {
         if (exploding && explosion.isAnimationFinished(explosionTimer)) {
-            return;   // the fireball is over and the car is gone
+            return;
         }
 
         sprite.setCenter(x, y);
@@ -121,6 +121,10 @@ public class RemoteCar {
         if (exploding) {
             TextureRegion frame = explosion.getKeyFrame(explosionTimer, false);
             batch.draw(frame, x - Car.EXPLOSION_SIZE / 2f, y - Car.EXPLOSION_SIZE / 2f, Car.EXPLOSION_SIZE, Car.EXPLOSION_SIZE);
+        }
+        else {
+            font.setColor(Color.WHITE);
+            drawText(batch, font, 0f, Car.SIZE * 0.85f, playerLabel);
         }
     }
 }

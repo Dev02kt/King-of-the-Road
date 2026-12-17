@@ -28,6 +28,7 @@ public class MultiplayerClient {
         void playerLeft(String id);
         void obstacleHit(int index);
         void playerDestroyed(String id);
+        void raceFinished(String[] results);
     }
 
     private RaceListener raceListener;
@@ -202,6 +203,16 @@ public class MultiplayerClient {
                 break;
             case "PLAYER_COUNT":
                 Gdx.app.log("Multiplayer", "Players online: " + message.getInt("count"));
+                break;
+            case "RACE_FINISHED":
+                if (raceListener != null) {
+                    JsonValue entries = message.get("results");
+                    String[] results = new String[entries.size];
+                    for (int i = 0; i < entries.size; i++) {
+                        results[i] = entries.getString(i);
+                    }
+                    raceListener.raceFinished(results);
+                }
                 break;
         }
     }

@@ -222,9 +222,11 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
                     trackProgress.getPercentage()
                 );
 
-                playerCar.checkCollisions(
-                    currentMap.getObstacles()
-                );
+                if(!trackProgress.isFinished()) {
+                    playerCar.checkCollisions(
+                        currentMap.getObstacles()
+                    );
+                }
                 reportSmashesAndExplosion();
             }
 
@@ -237,6 +239,11 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
         }
 
         draw();
+    }
+
+    @Override
+    public void raceFinished(String[] results) {
+        playerCar.setRaceResults(results);
     }
 
     private void spawnTestVehicle(){
@@ -378,6 +385,12 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
                 spriteBatch,
                 hudViewport.getWorldHeight(),
                 remoteCars.values()
+            );
+
+            playerCar.drawRaceResults(
+                spriteBatch,
+                hudViewport.getWorldWidth(),
+                hudViewport.getWorldHeight()
             );
         }
 

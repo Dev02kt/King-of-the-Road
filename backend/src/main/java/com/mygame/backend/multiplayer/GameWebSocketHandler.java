@@ -53,6 +53,9 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
                 if (lobby != null) {
                     synchronized (lobby) {
                         lobby.playerLeave(player);
+                        if (lobby.hasStartedCountdown() && lobby.getPlayerCount() > 0) {
+                            publishRaceResults(lobby);
+                        }
                         player.setLobby(null);
                         if (lobby.getPlayerCount() == 0) {
                             lobbyManager.removeLobby(lobby);
@@ -93,9 +96,23 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
         // A racer ran out of gas tanks and exploded
         if ("DESTROYED".equals(request)) {
             Player player = players.get(session.getId());
+
             if (player != null) {
-                relayToLobby(player, Map.of("type", "PLAYER_DESTROYED", "id", player.getId()));
+                relayToLobby(player, Map.of(
+                    "type", "PLAYER_DESTROYED",
+                    "id", player.getId()
+                ));
+
+                Lobby lobby = player.getLobby();
+
+                if (lobby != null && lobby.hasStartedCountdown()) {
+                    synchronized (lobby) {
+                        lobby.destroyPlayer(player);
+                        publishRaceResults(lobby);
+                    }
+                }
             }
+
             return;
         }
 
@@ -197,6 +214,17 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
         if (car < 0 || car > 15) return;
 
         progress = Math.max(0f, Math.min(100f, progress));
+
+        if (progress >= 100f) {
+            Lobby lobby = player.getLobby();
+
+            if (lobby != null && lobby.hasStartedCountdown()) {
+                synchronized (lobby) {
+                    lobby.finishPlayer(player);
+                    publishRaceResults(lobby);
+                }
+            }
+        }
 
         relayToLobby(player, Map.of(
             "type", "PLAYER_STATE",
@@ -314,6 +342,24 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
                 } catch (IOException e) {
                     System.err.println("Failed to notify player: " + player.getId());
                 }
+            }
+        }
+    }
+
+    private void publishRaceResults(Lobby lobby) {
+        synchronized (lobby) {
+            if (lobby.hasPublishedResults()) return;
+            if (!lobby.isRaceOver()) return;
+
+            lobby.setResultsPublished();
+
+            Map<String, ?> message = Map.of(
+                "type", "RACE_FINISHED",
+                "results", lobby.getRaceResults()
+            );
+
+            for (Player member : lobby.getPlayers()) {
+                send(member, message);
             }
         }
     }

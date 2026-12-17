@@ -4,8 +4,16 @@ import java.util.ArrayList;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class Lobby {
+
+    private final Map<String, Integer> finishedPlayers = new LinkedHashMap<>();
+    private final Map<String, Integer> destroyedPlayers = new LinkedHashMap<>();
+
+    private boolean resultsPublished = false;
 
     private static final int COUNTDOWN_SECONDS = 10;
     private Long theNanos;
@@ -99,6 +107,64 @@ public class Lobby {
 
     public synchronized int getPlayerCount(){
         return lobbyPlayers.size();
+    }
+
+    public synchronized void finishPlayer(Player player) {
+        if (!lobbyPlayers.contains(player)) return;
+        if (destroyedPlayers.containsKey(player.getId())) return;
+
+        finishedPlayers.putIfAbsent(
+            player.getId(),
+            player.getPlayerIndex()
+        );
+    }
+
+    public synchronized void destroyPlayer(Player player) {
+        if (!lobbyPlayers.contains(player)) return;
+        if (finishedPlayers.containsKey(player.getId())) return;
+
+        destroyedPlayers.putIfAbsent(
+            player.getId(),
+            player.getPlayerIndex()
+        );
+    }
+
+    public synchronized boolean isRaceOver() {
+        for (Player player : lobbyPlayers) {
+            String id = player.getId();
+
+            if (!finishedPlayers.containsKey(id) &&
+                !destroyedPlayers.containsKey(id)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public synchronized boolean hasPublishedResults() {
+        return resultsPublished;
+    }
+
+    public synchronized void setResultsPublished() {
+        resultsPublished = true;
+    }
+
+    public synchronized List<String> getRaceResults() {
+        List<String> results = new ArrayList<>();
+
+        int position = 1;
+
+        for (int index : finishedPlayers.values()) {
+            results.add(position + ". Player " + index);
+            position++;
+        }
+
+        for (int index : destroyedPlayers.values()) {
+            results.add("DNF - Player " + index);
+        }
+
+        return results;
     }
 
 }

@@ -7,7 +7,7 @@ import com.badlogic.gdx.math.MathUtils;
 
 public class TrackProgress {
 
-    public static final int MAX_LAPS = 3;
+    public static final int MAX_LAPS = 1;
 
     private int startIndex;
     private int nextIndex;

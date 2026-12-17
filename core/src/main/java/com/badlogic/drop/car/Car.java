@@ -23,6 +23,7 @@ import java.util.List;
 import com.badlogic.drop.multiplayer.RemoteCar;
 import java.util.ArrayList;
 import java.util.Comparator;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 /**
  * One player-controlled car: driving (speed, steering), its hitbox, its gas tanks, and how it is drawn.
  *
@@ -111,6 +112,9 @@ public class Car {
     private final Circle hitbox = new Circle();
     private final Rectangle obstacleBounds = new Rectangle();
 
+    private final GlyphLayout centeredLayout = new GlyphLayout();
+    private String[] finalResults;
+
     public Car(Texture texture, GasTankBar gasTankBar, Animation<TextureRegion> explosion) {
         this.gasTankBar = gasTankBar;
         this.explosion = explosion;
@@ -149,6 +153,7 @@ public class Car {
         trackPercentage = 0f;
         currentLap = 1;
         raceFinished = false;
+        finalResults = null;
     }
 
     /** Call once per frame, BEFORE checkCollisions. delta = seconds since the last frame. */
@@ -156,6 +161,15 @@ public class Car {
         if (isDestroyed()) {
             speed = 0f;
             explosionTimer += delta;
+            return;
+        }
+
+        if (raceFinished) {
+            speed = 0f;
+            accelerating = false;
+            braking = false;
+            reversing = false;
+            steering = 0;
             return;
         }
 
@@ -174,6 +188,85 @@ public class Car {
         y += MathUtils.sinDeg(heading) * speed * delta;
 
         syncSprite();
+    }
+
+    private void drawCenteredText(SpriteBatch batch, float x, float y, String text) {
+        centeredLayout.setText(car_font, text);
+        car_font.draw(
+            batch,
+            centeredLayout,
+            x - centeredLayout.width / 2f,
+            y
+        );
+    }
+
+    public void drawRaceResults(SpriteBatch batch, float width, float height)
+    {
+        float centerX = width / 2f;
+        float centerY = height / 2f;
+
+        float oldScaleX = car_font.getData().scaleX;
+        float oldScaleY = car_font.getData().scaleY;
+
+        if (finalResults != null)
+        {
+            car_font.getData().setScale(3f);
+            car_font.setColor(Color.YELLOW);
+
+            float top = centerY + (finalResults.length * 40f) / 2f;
+
+            drawCenteredText(batch, centerX, top + 70f, "RACE COMPLETE");
+
+            car_font.getData().setScale(2f);
+            car_font.setColor(Color.WHITE);
+
+            for (int i = 0; i < finalResults.length; i++)
+            {
+                drawCenteredText(
+                    batch,
+                    centerX,
+                    top - i * 40f,
+                    finalResults[i]
+                );
+            }
+        }
+        else if (raceFinished)
+        {
+            car_font.getData().setScale(3f);
+            car_font.setColor(Color.GREEN);
+
+            drawCenteredText(batch, centerX, centerY + 30f, "YOU FINISHED!");
+
+            car_font.getData().setScale(1.5f);
+            car_font.setColor(Color.WHITE);
+
+            drawCenteredText(
+                batch,
+                centerX,
+                centerY - 20f,
+                "Waiting for other players..."
+            );
+        }
+        else if (isDestroyed())
+        {
+            car_font.getData().setScale(3f);
+            car_font.setColor(Color.RED);
+
+            drawCenteredText(batch, centerX, centerY + 30f, "YOU CRASHED!");
+
+            car_font.getData().setScale(1.5f);
+            car_font.setColor(Color.WHITE);
+
+            drawCenteredText(
+                batch,
+                centerX,
+                centerY - 20f,
+                "Waiting for other players..."
+            );
+        }
+
+        car_font.getData().setScale(oldScaleX, oldScaleY);
+        car_font.setColor(Color.WHITE);
     }
 
     private void handleInput(float delta) {
@@ -302,6 +395,15 @@ public class Car {
     {
         this.currentLap = lap;
         this.raceFinished = finished;
+    }
+
+    public boolean isFinished()
+    {
+        return this.raceFinished;
+    }
+
+    public void setRaceResults(String[] results) {
+        finalResults = results;
     }
 
     // could be used for debugging and maybe use it for displaying the vehicle speed
