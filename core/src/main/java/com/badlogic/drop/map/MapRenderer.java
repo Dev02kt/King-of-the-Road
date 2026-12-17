@@ -24,6 +24,7 @@ public class MapRenderer {
     private Texture tires;
     private Texture barricade;
     private Texture oilSpill;
+    private Texture finishStartLine;
     private final EnumMap<RoadType, RoadMask> roadMasks = new EnumMap<>(RoadType.class);
 
     public MapRenderer(){
@@ -35,14 +36,15 @@ public class MapRenderer {
         upLeft = new Texture("environment/UP_LEFT.png");
         downRight = new Texture("environment/DOWN_RIGHT.png");
         downLeft = new Texture("environment/DOWN_LEFT.png");
+        finishStartLine = new Texture("environment/finish_start_line.png");
 
         for (RoadType type : RoadType.values()) {
             roadMasks.put(
                 type,
                 new RoadMask("environment/" + type.name() + ".png")
             );
-        }        
-    
+        }
+
         // Initialize obstacle textures
         cone = new Texture("environment/CONE.png");
         crate = new Texture("environment/CRATE.png");
@@ -83,21 +85,45 @@ public class MapRenderer {
         return false;
     }
 
-    public void render(SpriteBatch spriteBatch, GameMap map){
+    public void drawFinishLine(SpriteBatch batch, GameMap map, TrackProgress progress)
+    {
+        float width = map.getSquareSize();
+        float height = width * finishStartLine.getHeight() / finishStartLine.getWidth();
 
-        int squareSize = map.getSquareSize();
+        batch.draw(
+            finishStartLine,
+            progress.getStartX() - width / 2f,
+            progress.getStartY() - height / 2f,
+            width / 2f,
+            height / 2f,
+            width,
+            height,
+            1f,
+            1f,
+            progress.getStartAngle() - 90f,
+            0,
+            0,
+            finishStartLine.getWidth(),
+            finishStartLine.getHeight(),
+            false,
+            false
+        );
+    }
+
+    public void renderRoads(SpriteBatch spriteBatch, GameMap map, float offsetX, float offsetY, float scale) {
+        float squareSize = map.getSquareSize() * scale;
 
         // Render road segments
-        for(int i = 0; i < map.getRoads().size(); i++){
+        for (int i = 0; i < map.getRoads().size(); i++) {
 
             RoadSegment currentSegment = map.getRoads().get(i);
 
-            int currentX = currentSegment.getX() * squareSize;
-            int currentY = currentSegment.getY() * squareSize;
+            float currentX = offsetX + currentSegment.getX() * squareSize;
+            float currentY = offsetY + currentSegment.getY() * squareSize;
 
             RoadType roadType = currentSegment.getType();
 
-            switch(roadType){
+            switch (roadType) {
 
                 case VERTICAL:
                     spriteBatch.draw(vertical, currentX,
@@ -133,6 +159,15 @@ public class MapRenderer {
                     break;
             }
         }
+
+    }
+
+    public void render(SpriteBatch spriteBatch, GameMap map, TrackProgress progress){
+
+        renderRoads(spriteBatch, map, 0f, 0f, 1f);
+
+        // render finish/start line
+        drawFinishLine(spriteBatch, map, progress);
 
         // Render obstacles
         for(Obstacle obstacle : map.getObstacles()){
@@ -192,6 +227,7 @@ public class MapRenderer {
         upLeft.dispose();
         downRight.dispose();
         downLeft.dispose();
+        finishStartLine.dispose();
 
         // Dispose obstacle textures
         cone.dispose();
@@ -205,6 +241,6 @@ public class MapRenderer {
             mask.dispose();
         }
         roadMasks.clear();
-        
+
     }
 }

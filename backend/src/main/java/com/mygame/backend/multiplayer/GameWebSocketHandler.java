@@ -53,6 +53,9 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
                 if (lobby != null) {
                     synchronized (lobby) {
                         lobby.playerLeave(player);
+                        if (lobby.hasStartedCountdown() && lobby.getPlayerCount() > 0) {
+                            publishRaceResults(lobby);
+                        }
                         player.setLobby(null);
                         if (lobby.getPlayerCount() == 0) {
                             lobbyManager.removeLobby(lobby);
@@ -93,9 +96,23 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
         // A racer ran out of gas tanks and exploded
         if ("DESTROYED".equals(request)) {
             Player player = players.get(session.getId());
+
             if (player != null) {
-                relayToLobby(player, Map.of("type", "PLAYER_DESTROYED", "id", player.getId()));
+                relayToLobby(player, Map.of(
+                    "type", "PLAYER_DESTROYED",
+                    "id", player.getId()
+                ));
+
+                Lobby lobby = player.getLobby();
+
+                if (lobby != null && lobby.hasStartedCountdown()) {
+                    synchronized (lobby) {
+                        lobby.destroyPlayer(player);
+                        publishRaceResults(lobby);
+                    }
+                }
             }
+
             return;
         }
 
@@ -174,23 +191,51 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
         if (player == null) return;
 
         String[] parts = request.split(" ");
-        if (parts.length != 5) return;   // "STATE x y heading car"
+        if (parts.length != 6) return;
 
-        float x, y, heading;
-        int car;   // which car the player picked (CarSkin index on the client)
+        float x, y, heading, progress;
+        int car;
+
         try {
             x = Float.parseFloat(parts[1]);
             y = Float.parseFloat(parts[2]);
             heading = Float.parseFloat(parts[3]);
             car = Integer.parseInt(parts[4]);
+            progress = Float.parseFloat(parts[5]);
         } catch (NumberFormatException e) {
             return;
         }
-        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(heading)) return;
+
+        if (!Float.isFinite(x) ||
+            !Float.isFinite(y) ||
+            !Float.isFinite(heading) ||
+            !Float.isFinite(progress)) return;
+
         if (car < 0 || car > 15) return;
 
-        relayToLobby(player, Map.of("type", "PLAYER_STATE", "id", player.getId(),
-            "x", x, "y", y, "heading", heading, "car", car));
+        progress = Math.max(0f, Math.min(100f, progress));
+
+        if (progress >= 100f) {
+            Lobby lobby = player.getLobby();
+
+            if (lobby != null && lobby.hasStartedCountdown()) {
+                synchronized (lobby) {
+                    lobby.finishPlayer(player);
+                    publishRaceResults(lobby);
+                }
+            }
+        }
+
+        relayToLobby(player, Map.of(
+            "type", "PLAYER_STATE",
+            "id", player.getId(),
+            "x", x,
+            "y", y,
+            "heading", heading,
+            "car", car,
+            "playerIndex", player.getPlayerIndex(),
+            "progress", progress
+        ));
     }
 
     // Passes "obstacle n was smashed" on to everyone else in the lobby
@@ -297,6 +342,24 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements Dispos
                 } catch (IOException e) {
                     System.err.println("Failed to notify player: " + player.getId());
                 }
+            }
+        }
+    }
+
+    private void publishRaceResults(Lobby lobby) {
+        synchronized (lobby) {
+            if (lobby.hasPublishedResults()) return;
+            if (!lobby.isRaceOver()) return;
+
+            lobby.setResultsPublished();
+
+            Map<String, ?> message = Map.of(
+                "type", "RACE_FINISHED",
+                "results", lobby.getRaceResults()
+            );
+
+            for (Player member : lobby.getPlayers()) {
+                send(member, message);
             }
         }
     }

@@ -17,10 +17,13 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
-
+import com.badlogic.drop.map.TrackProgress;
 
 import java.util.List;
-
+import com.badlogic.drop.multiplayer.RemoteCar;
+import java.util.ArrayList;
+import java.util.Comparator;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 /**
  * One player-controlled car: driving (speed, steering), its hitbox, its gas tanks, and how it is drawn.
  *
@@ -36,10 +39,12 @@ import java.util.List;
  */
 public class Car {
 
+    private final ArrayList<LeaderboardEntry> leaderboard = new ArrayList<>();
+
     // ---------------- TUNING ----------------
     public static final float SIZE = 10f * WorldScale.FACTOR;                  // drawn width/height of the car, in world units (set to 5f initally)
 
-    private static final float MAX_SPEED = 70f;           // top speed holding W
+    private static final float MAX_SPEED = 140f;           // top speed holding W default:70f
     private static final float BOOST_MAX_SPEED = 150f;     // top speed holding W + Left Shift (set to 60f initially)
     private static final float MAX_REVERSE_SPEED = 12f;   // top speed going backwards
     private static final float ACCELERATION = 30f;        // speed gained per second holding W
@@ -91,6 +96,8 @@ public class Car {
     private boolean onRoad = true;
 
     private float trackPercentage = 0f;
+    private int currentLap = 1;
+    private boolean raceFinished = false;
 
     // Who hears about hits, oil and the explosion (for example CarSounds). Can be null.
     private CarListener listener;
@@ -105,12 +112,15 @@ public class Car {
     private final Circle hitbox = new Circle();
     private final Rectangle obstacleBounds = new Rectangle();
 
+    private final GlyphLayout centeredLayout = new GlyphLayout();
+    private String[] finalResults;
+
     public Car(Texture texture, GasTankBar gasTankBar, Animation<TextureRegion> explosion) {
         this.gasTankBar = gasTankBar;
         this.explosion = explosion;
-        
+
         car_font = new BitmapFont();
-        car_font.getData().setScale(0.4f * WorldScale.FACTOR);
+        car_font.getData().setScale(1.2f);
         car_font.setUseIntegerPositions(false); // so the text shouldnt jitter
 
         sprite = new Sprite(texture);
@@ -141,6 +151,9 @@ public class Car {
         reversing = false;
         steering = 0;
         trackPercentage = 0f;
+        currentLap = 1;
+        raceFinished = false;
+        finalResults = null;
     }
 
     /** Call once per frame, BEFORE checkCollisions. delta = seconds since the last frame. */
@@ -148,6 +161,15 @@ public class Car {
         if (isDestroyed()) {
             speed = 0f;
             explosionTimer += delta;
+            return;
+        }
+
+        if (raceFinished) {
+            speed = 0f;
+            accelerating = false;
+            braking = false;
+            reversing = false;
+            steering = 0;
             return;
         }
 
@@ -166,6 +188,85 @@ public class Car {
         y += MathUtils.sinDeg(heading) * speed * delta;
 
         syncSprite();
+    }
+
+    private void drawCenteredText(SpriteBatch batch, float x, float y, String text) {
+        centeredLayout.setText(car_font, text);
+        car_font.draw(
+            batch,
+            centeredLayout,
+            x - centeredLayout.width / 2f,
+            y
+        );
+    }
+
+    public void drawRaceResults(SpriteBatch batch, float width, float height)
+    {
+        float centerX = width / 2f;
+        float centerY = height / 2f;
+
+        float oldScaleX = car_font.getData().scaleX;
+        float oldScaleY = car_font.getData().scaleY;
+
+        if (finalResults != null)
+        {
+            car_font.getData().setScale(3f);
+            car_font.setColor(Color.YELLOW);
+
+            float top = centerY + (finalResults.length * 40f) / 2f;
+
+            drawCenteredText(batch, centerX, top + 70f, "RACE COMPLETE");
+
+            car_font.getData().setScale(2f);
+            car_font.setColor(Color.WHITE);
+
+            for (int i = 0; i < finalResults.length; i++)
+            {
+                drawCenteredText(
+                    batch,
+                    centerX,
+                    top - i * 40f,
+                    finalResults[i]
+                );
+            }
+        }
+        else if (raceFinished)
+        {
+            car_font.getData().setScale(3f);
+            car_font.setColor(Color.GREEN);
+
+            drawCenteredText(batch, centerX, centerY + 30f, "YOU FINISHED!");
+
+            car_font.getData().setScale(1.5f);
+            car_font.setColor(Color.WHITE);
+
+            drawCenteredText(
+                batch,
+                centerX,
+                centerY - 20f,
+                "Waiting for other players..."
+            );
+        }
+        else if (isDestroyed())
+        {
+            car_font.getData().setScale(3f);
+            car_font.setColor(Color.RED);
+
+            drawCenteredText(batch, centerX, centerY + 30f, "YOU CRASHED!");
+
+            car_font.getData().setScale(1.5f);
+            car_font.setColor(Color.WHITE);
+
+            drawCenteredText(
+                batch,
+                centerX,
+                centerY - 20f,
+                "Waiting for other players..."
+            );
+        }
+
+        car_font.getData().setScale(oldScaleX, oldScaleY);
+        car_font.setColor(Color.WHITE);
     }
 
     private void handleInput(float delta) {
@@ -290,43 +391,122 @@ public class Car {
         this.trackPercentage = percentage;
     }
 
+    public void setLapProgress(int lap, boolean finished)
+    {
+        this.currentLap = lap;
+        this.raceFinished = finished;
+    }
+
+    public boolean isFinished()
+    {
+        return this.raceFinished;
+    }
+
+    public void setRaceResults(String[] results) {
+        finalResults = results;
+    }
+
     // could be used for debugging and maybe use it for displaying the vehicle speed
     // method to draw text in respect to the car's location with offset
     // x, y, text
-    private void drawText(SpriteBatch batch, float x_offset, float y_offset, String text)
+    private void drawText(SpriteBatch batch, float x, float y, String text)
     {
-        car_font.draw(batch, text, this.x + x_offset, this.y + y_offset);
+        car_font.draw(batch, text, x, y);
+    }
+
+    private static class LeaderboardEntry {
+        String name;
+        float progress;
+
+        LeaderboardEntry(String name, float progress) {
+            this.name = name;
+            this.progress = progress;
+        }
+    }
+
+    public void drawLeaderboard(SpriteBatch batch, float height,
+                                Iterable<RemoteCar> remoteCars)
+    {
+        leaderboard.clear();
+
+        leaderboard.add(new LeaderboardEntry("You", trackPercentage));
+
+        for (RemoteCar remote : remoteCars)
+        {
+            leaderboard.add(new LeaderboardEntry(
+                "Player " + remote.getPlayerIndex(),
+                remote.getTrackPercentage()
+            ));
+        }
+
+        leaderboard.sort(
+            Comparator.comparingDouble(
+                (LeaderboardEntry entry) -> entry.progress
+            ).reversed()
+        );
+
+        float x = 10f;
+        float y = height - 130f;
+        float spacing = 20f;
+
+        drawText(batch, x, y, "LEADERBOARD");
+
+        y -= spacing;
+
+        for (int i = 0; i < leaderboard.size(); i++)
+        {
+            LeaderboardEntry entry = leaderboard.get(i);
+
+            car_font.setColor(entry.name.equals("You") ? Color.YELLOW : Color.WHITE);
+
+            drawText(batch, x, y,
+                (i + 1) + ". " + entry.name + " - " +
+                    MathUtils.round(entry.progress) + "%"
+            );
+
+            y -= spacing;
+        }
+
+        car_font.setColor(Color.WHITE);
+    }
+
+    public void drawHUD(SpriteBatch batch, float width, float height)
+    {
+        float x = 10f;
+        float y = height - 10f;
+        float spacing = 20f;
+
+        drawText(batch, x, y, "X: " + MathUtils.round(this.x));
+        drawText(batch, x, y - spacing, "Y: " + MathUtils.round(this.y));
+        drawText(batch, x, y - spacing * 2, "On Road: " + onRoad);
+        drawText(batch, x, y - spacing * 3, "Progress: " + MathUtils.round(trackPercentage) + "%");
+        drawText(batch, x, y - spacing * 4,
+            raceFinished ? "Race Finished!" : "LAP: " + currentLap + "/" + TrackProgress.MAX_LAPS);
     }
 
     public void draw(SpriteBatch batch) {
-        if (isDestroyed()) 
+        if (isDestroyed())
         {
             drawExplosion(batch);
             return;
         }
 
-        // The gas tanks are drawn every frame, even while the car blinks, so they don't flicker.
         gasTankBar.draw(batch, this);
-        //drawText(batch, 15, 15, "Speed: " + (int) speed);
-        drawText(batch, 15 * WorldScale.FACTOR, 15 * WorldScale.FACTOR, "X: " + MathUtils.round(this.x));
-        drawText(batch, 15 * WorldScale.FACTOR, 10 * WorldScale.FACTOR, "Y: " + MathUtils.round(this.y));
-        drawText(batch, 15 * WorldScale.FACTOR, 5 * WorldScale.FACTOR, "On Road: " + onRoad);
-        drawText(batch, -20 * WorldScale.FACTOR, 0, "Progress: " + MathUtils.round(trackPercentage) + "%");
 
-        // While invulnerable, blink: skip drawing on every other tenth of a second.
-        if (invulnerableTimer > 0f && ((int) (invulnerableTimer * 10f)) % 2 == 0) 
+        if (invulnerableTimer > 0f && ((int) (invulnerableTimer * 10f)) % 2 == 0)
         {
             return;
         }
+
         sprite.draw(batch);
     }
 
-    private void drawExplosion(SpriteBatch batch) 
+    private void drawExplosion(SpriteBatch batch)
     {
         boolean finished = explosion.isAnimationFinished(explosionTimer);
 
         // Show the gray wreck only while the fireball is still covering it; afterwards the car is gone.
-        if (!finished) 
+        if (!finished)
         {
             sprite.draw(batch);
 

@@ -4,8 +4,16 @@ import java.util.ArrayList;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class Lobby {
+
+    private final Map<String, Integer> finishedPlayers = new LinkedHashMap<>();
+    private final Map<String, Integer> destroyedPlayers = new LinkedHashMap<>();
+
+    private boolean resultsPublished = false;
 
     private static final int COUNTDOWN_SECONDS = 10;
     private Long theNanos;
@@ -17,15 +25,36 @@ public class Lobby {
 
     public Lobby(Player partyLeader) {
         lobbyCode = ThreadLocalRandom.current().nextInt(100000, 1000000);
+        partyLeader.setPlayerIndex(1); // host will always be 1
         lobbyPlayers.add(partyLeader);
     }
 
     public synchronized boolean playerJoin(Player player) {
         // Capacity and insertion must be checked together when two sessions request the last slot.
-        if (lobbyPlayers.isEmpty() || lobbyPlayers.size() >= MAX_PLAYERS || lobbyPlayers.contains(player)) {
+
+        if (lobbyPlayers.isEmpty() ||
+            lobbyPlayers.size() >= MAX_PLAYERS ||
+            lobbyPlayers.contains(player)) {
             return false;
         }
-        return lobbyPlayers.add(player);
+
+        for (int i = 1; i <= MAX_PLAYERS; i++) {
+            boolean occupied = false;
+
+            for (Player member : lobbyPlayers) {
+                if (member.getPlayerIndex() == i) {
+                    occupied = true;
+                    break;
+                }
+            }
+
+            if (!occupied) {
+                player.setPlayerIndex(i);
+                return lobbyPlayers.add(player);
+            }
+        }
+
+        return false;
     }
 
     /*
@@ -78,6 +107,64 @@ public class Lobby {
 
     public synchronized int getPlayerCount(){
         return lobbyPlayers.size();
+    }
+
+    public synchronized void finishPlayer(Player player) {
+        if (!lobbyPlayers.contains(player)) return;
+        if (destroyedPlayers.containsKey(player.getId())) return;
+
+        finishedPlayers.putIfAbsent(
+            player.getId(),
+            player.getPlayerIndex()
+        );
+    }
+
+    public synchronized void destroyPlayer(Player player) {
+        if (!lobbyPlayers.contains(player)) return;
+        if (finishedPlayers.containsKey(player.getId())) return;
+
+        destroyedPlayers.putIfAbsent(
+            player.getId(),
+            player.getPlayerIndex()
+        );
+    }
+
+    public synchronized boolean isRaceOver() {
+        for (Player player : lobbyPlayers) {
+            String id = player.getId();
+
+            if (!finishedPlayers.containsKey(id) &&
+                !destroyedPlayers.containsKey(id)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public synchronized boolean hasPublishedResults() {
+        return resultsPublished;
+    }
+
+    public synchronized void setResultsPublished() {
+        resultsPublished = true;
+    }
+
+    public synchronized List<String> getRaceResults() {
+        List<String> results = new ArrayList<>();
+
+        int position = 1;
+
+        for (int index : finishedPlayers.values()) {
+            results.add(position + ". Player " + index);
+            position++;
+        }
+
+        for (int index : destroyedPlayers.values()) {
+            results.add("DNF - Player " + index);
+        }
+
+        return results;
     }
 
 }

@@ -9,6 +9,7 @@ public class Player {
     // Membership changes and socket closure are serialized on this player.
     private Lobby lobby;
     private String username;
+    private int playerIndex;
 
     public Player(WebSocketSession session) {
         this.session = session;
@@ -31,5 +32,15 @@ public class Player {
 
     public void setLobby(Lobby lobby) {
         this.lobby = lobby;
+    }
+
+    public int getPlayerIndex()
+    {
+        return playerIndex;
+    }
+
+    public void setPlayerIndex(int playerIndex)
+    {
+        this.playerIndex = playerIndex;
     }
 }

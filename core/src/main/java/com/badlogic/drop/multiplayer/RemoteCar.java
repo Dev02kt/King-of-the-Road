@@ -8,6 +8,9 @@ import com.badlogic.gdx.graphics.g2d.Sprite;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.drop.WorldScale;
 
 // Another player's car. It only shows where the server last said that car was:
 // it has no physics, collisions or sounds of its own.
@@ -28,7 +31,37 @@ public class RemoteCar {
     private boolean exploding = false;   // true once the server says this car blew up
     private float explosionTimer = 0f;
 
-    public RemoteCar(Texture texture, Animation<TextureRegion> explosion, float x, float y, float heading) {
+    private float trackPercentage = 0f;
+    private final int playerIndex;
+    private final String playerLabel;
+    private final GlyphLayout textLayout = new GlyphLayout();
+
+    public float getTrackPercentage() {
+        return trackPercentage;
+    }
+
+    public void setTrackPercentage(float percentage) {
+        this.trackPercentage = percentage;
+    }
+
+    public int getPlayerIndex() {
+        return playerIndex;
+    }
+
+    public float getCenterX() {
+        return x;
+    }
+
+    public float getCenterY() {
+        return y;
+    }
+
+    public boolean isDestroyed() {
+        return exploding;
+    }
+
+    public RemoteCar(Texture texture, Animation<TextureRegion> explosion, float x, float y, float heading, int playerIndex)
+    {
         this.explosion = explosion;
         sprite = new Sprite(texture);
         float longest = Math.max(texture.getWidth(), texture.getHeight());   // keep the image's proportions
@@ -38,6 +71,8 @@ public class RemoteCar {
         this.x = x;
         this.y = y;
         this.heading = heading;
+        this.playerIndex = playerIndex;
+        this.playerLabel = "Player " + playerIndex;
         moveTo(x, y, heading);
     }
 
@@ -68,9 +103,15 @@ public class RemoteCar {
         heading = MathUtils.lerpAngleDeg(heading, targetHeading, progress);   // turns the short way round
     }
 
-    public void draw(SpriteBatch batch) {
+    private void drawText(SpriteBatch batch, BitmapFont font, float x_offset, float y_offset, String text)
+    {
+        textLayout.setText(font, text);
+        font.draw(batch, text,this.x + x_offset - textLayout.width / 2f,this.y + y_offset);
+    }
+
+    public void draw(SpriteBatch batch, BitmapFont font) {
         if (exploding && explosion.isAnimationFinished(explosionTimer)) {
-            return;   // the fireball is over and the car is gone
+            return;
         }
 
         sprite.setCenter(x, y);
@@ -80,6 +121,10 @@ public class RemoteCar {
         if (exploding) {
             TextureRegion frame = explosion.getKeyFrame(explosionTimer, false);
             batch.draw(frame, x - Car.EXPLOSION_SIZE / 2f, y - Car.EXPLOSION_SIZE / 2f, Car.EXPLOSION_SIZE, Car.EXPLOSION_SIZE);
+        }
+        else {
+            font.setColor(Color.WHITE);
+            drawText(batch, font, 0f, Car.SIZE * 0.85f, playerLabel);
         }
     }
 }

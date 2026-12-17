@@ -24,10 +24,11 @@ public class MultiplayerClient {
 
     // The race screen listens for the other players' cars
     public interface RaceListener {
-        void playerMoved(String id, float x, float y, float heading, int car);
+        void playerMoved(String id, float x, float y, float heading, int car, int playerIndex, float progress);
         void playerLeft(String id);
         void obstacleHit(int index);
         void playerDestroyed(String id);
+        void raceFinished(String[] results);
     }
 
     private RaceListener raceListener;
@@ -37,10 +38,10 @@ public class MultiplayerClient {
     }
 
     /** Sends this player's car position (and which car they picked) to the others in the lobby. */
-    public void sendCarState(float x, float y, float heading, int car) {
+    public void sendCarState(float x, float y, float heading, int car, float progress) {
         if (socket == null || !socket.isOpen()) return;
         try {
-            socket.send("STATE " + x + " " + y + " " + heading + " " + car);
+            socket.send("STATE " + x + " " + y + " " + heading + " " + car + " " + progress);
         } catch (RuntimeException e) {
             // one lost update is fine; the next follows
         }
@@ -174,8 +175,15 @@ public class MultiplayerClient {
                 break;
             case "PLAYER_STATE":
                 if (raceListener != null) {
-                    raceListener.playerMoved(message.getString("id"),
-                        message.getFloat("x"), message.getFloat("y"), message.getFloat("heading"), message.getInt("car", 0));
+                    raceListener.playerMoved(
+                        message.getString("id"),
+                        message.getFloat("x"),
+                        message.getFloat("y"),
+                        message.getFloat("heading"),
+                        message.getInt("car", 0),
+                        message.getInt("playerIndex", 0),
+                        message.getFloat("progress", 0f)
+                    );
                 }
                 break;
             case "OBSTACLE_HIT":
@@ -195,6 +203,16 @@ public class MultiplayerClient {
                 break;
             case "PLAYER_COUNT":
                 Gdx.app.log("Multiplayer", "Players online: " + message.getInt("count"));
+                break;
+            case "RACE_FINISHED":
+                if (raceListener != null) {
+                    JsonValue entries = message.get("results");
+                    String[] results = new String[entries.size];
+                    for (int i = 0; i < entries.size; i++) {
+                        results[i] = entries.getString(i);
+                    }
+                    raceListener.raceFinished(results);
+                }
                 break;
         }
     }
