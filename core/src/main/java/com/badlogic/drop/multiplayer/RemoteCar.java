@@ -48,6 +48,18 @@ public class RemoteCar {
         return playerIndex;
     }
 
+    public float getCenterX() {
+        return x;
+    }
+
+    public float getCenterY() {
+        return y;
+    }
+
+    public boolean isDestroyed() {
+        return exploding;
+    }
+
     public RemoteCar(Texture texture, Animation<TextureRegion> explosion, float x, float y, float heading, int playerIndex)
     {
         this.explosion = explosion;

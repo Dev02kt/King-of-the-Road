@@ -16,7 +16,6 @@ import com.badlogic.drop.map.RoadType;
 import com.badlogic.drop.map.TrackProgress;
 import com.badlogic.drop.ui.CountdownLight;
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input.Keys;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
@@ -32,7 +31,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
-
+import com.badlogic.drop.ui.MiniMap;
 // The race itself: map, car, countdown light, cameras, and the car's sounds.
 // The lobby opens this screen once the server says the race has started.
 public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceListener {
@@ -64,7 +63,6 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
     private boolean sentDestroyed = false;                // we tell the others about our explosion only once
 
     private boolean vehicleSpawned = false;
-    private boolean overviewMode = false;
 
     private final SpriteBatch spriteBatch;
     private final Car playerCar;
@@ -87,6 +85,7 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
 
     private GameMap currentMap;
     private final MapRenderer mapRenderer;
+    private final MiniMap miniMap;
 
     private final AudioManager audio;      // shared with the other screens, owned by Main
     private final CarSounds carSounds;     // engine, screech, reverse beep, hits for the player's car
@@ -114,6 +113,7 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
         hudViewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
         spriteBatch = new SpriteBatch();
         mapRenderer = new MapRenderer();
+        miniMap = new MiniMap();
 
         TextureRegion[][] grid = TextureRegion.split(explosionSheet, 256, 256);
 
@@ -228,11 +228,7 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
                 reportSmashesAndExplosion();
             }
 
-            switchCamera();
-
-            if(!overviewMode){
-                updateCamera();
-            }
+            updateCamera();
 
             sendCarState(delta);
             for (RemoteCar remote : remoteCars.values()) {
@@ -241,40 +237,6 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
         }
 
         draw();
-    }
-
-    private void testRoad(){
-        int squareSize = currentMap.getSquareSize();
-
-        float worldWidth = (maxX - minX + 1) * squareSize;
-        float worldHeight = (maxY - minY + 1) * squareSize;
-
-        viewport = new ExtendViewport(worldWidth + 100, worldHeight + 100, camera);
-
-        float centerX = minX * squareSize + worldWidth / 2f;
-        float centerY = minY * squareSize + worldHeight / 2f;
-
-        camera.position.set(centerX, centerY, 0);
-        viewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), false);
-        camera.update();
-    }
-
-    private void playerCamera(){
-        viewport = new ExtendViewport(200f, 120f, camera);
-        viewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), false);
-        updateCamera();
-    }
-
-    private void switchCamera(){
-        if(Gdx.input.isKeyJustPressed(Keys.TAB)){
-            overviewMode = !overviewMode;
-
-            if(overviewMode){
-                testRoad();
-            } else {
-                playerCamera();
-            }
-        }
     }
 
     private void spawnTestVehicle(){
@@ -402,6 +364,16 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
                 hudViewport.getWorldHeight()
             );
 
+            miniMap.draw(
+                spriteBatch,
+                mapRenderer,
+                currentMap,
+                playerCar,
+                remoteCars.values(),
+                hudViewport.getWorldWidth(),
+                hudViewport.getWorldHeight()
+            );
+
             playerCar.drawLeaderboard(
                 spriteBatch,
                 hudViewport.getWorldHeight(),
@@ -511,6 +483,7 @@ public class GameScreen extends ScreenAdapter implements MultiplayerClient.RaceL
         network.setRaceListener(null);
         spriteBatch.dispose();
         mapRenderer.dispose();
+        miniMap.dispose();
         countdownSheet.dispose();
         for (Texture texture : carTextures) {
             texture.dispose();
