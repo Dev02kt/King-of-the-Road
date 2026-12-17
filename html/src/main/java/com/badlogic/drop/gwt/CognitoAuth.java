@@ -17,7 +17,7 @@ public class CognitoAuth implements AuthService {
     // Public app client configuration. The callback must match Cognito exactly.
     private static final String DOMAIN = "https://us-east-2eois1qzbt.auth.us-east-2.amazoncognito.com";
     private static final String CLIENT_ID = "5e12k9n1hdokrti0ecevo37i6h";
-    private static final String REDIRECT_URI = "http://127.0.0.1:8080/index.html";
+    private static final String REDIRECT_URI = "https://kingoftheroad.lol";
     private static final String STATE_KEY = "kotr.oauth.state";
     private static final String VERIFIER_KEY = "kotr.oauth.verifier";
 
