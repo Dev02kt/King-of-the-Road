@@ -1,7 +1,84 @@
 # King of the Road
 
-This project’s goal is to develop a single/multiplayer racing game that anyone can play in the browser. This project is being developed by four college students for their Computer Science III course. It serves as an opportunity to test and extend individual capabilities as programmers, and is a practical way of getting real software development experience when working with a team.
+King of the Road is an online multiplayer racing game that you play in your browser. It is being developed by four college students for their Computer Science III course, as a way to get real software development experience working on a team.
 
-## Description
+You can play it at https://kingoftheroad.lol
 
-King of the Road is a top-down online single/multiplayer browser-based game with a maximum of four players. It features four separate cars and one long road upon which they drive. The player(s) will control their own individual car(s) in an endless deathrace until only one is left racing. Players will have a choice of joining a random lobby or their own lobby codes if they want to play with friends. CPUs will control the remaining car(s) if there are less than four players in the game. The game will feature a heart system where each car will begin the game with three gas tanks, and explode upon losing all three tanks. A tank will be lost when a car collides with an obstacle on the road. Additionally, the game will feature a power-up system where pick-ups can be driven through to grant special effects or powers for players to use on either their enemies or themselves. As the game's runtime increases, the speed of the cars will slowly accelerate to add another layer of difficulty. When there is only one car remaining on the road, that player will be crowned as the King of the Road, and a game summary screen will be displayed shortly afterwards, marking the end of the game.
+## About the Game
+
+King of the Road is a top-down racing game for 2 to 4 players. One player creates a lobby and gets a six-digit code, and their friends join using that code. Once everyone is in, the lobby leader starts the race, and after a 10-second countdown all players race on the same track.
+
+A new track is randomly generated for every race, so no two races are the same. The road is covered with obstacles like cones, crates, drums, tires, barricades and oil spills. Each car starts with three gas tanks, and hitting an obstacle costs you a tank. If you lose all three, your car explodes and you are out of the race.
+
+The first player to make it all the way around the track wins. When every player has either finished or been knocked out, the results are shown to everyone in the lobby.
+
+Other features include car selection, a minimap, music and sound effects, and signing in with an account.
+
+## Built With
+
+- Java
+- libGDX and GWT (the game, compiled to run in the browser)
+- Spring Boot (the backend server)
+- WebSockets (real-time multiplayer)
+- Gradle
+- AWS (Cognito for sign-in, Elastic Beanstalk for hosting)
+- GitHub Actions (automatic builds and deployment)
+
+## Project Layout
+
+- `core/` - the game itself: cars, maps, screens, audio and UI
+- `html/` - runs the game in the browser and handles sign-in
+- `backend/` - the Spring Boot server that generates tracks and runs multiplayer lobbies
+- `assets/` - images and sounds used by the game
+- `deployment/` - files used to host the game on AWS
+- `docs/` - setup guides and project write-ups
+
+## Running the Game Locally
+
+You need **Java 21** installed. You don't need to install Gradle, since the project includes the Gradle wrapper (`gradlew`).
+
+1. Clone the repository:
+
+   ```
+   git clone https://github.com/Dev02kt/King-of-the-Road.git
+   cd King-of-the-Road
+   ```
+
+2. Start the backend:
+
+   ```
+   ./gradlew :backend:bootRun
+   ```
+
+3. In a second terminal, start the game:
+
+   ```
+   ./gradlew html:superDev
+   ```
+
+4. Open http://127.0.0.1:8080/index.html in your browser.
+
+On Windows, use `gradlew.bat` instead of `./gradlew`.
+
+To test multiplayer by yourself, open the game in two browser tabs. Each tab counts as a separate player.
+
+For help setting up the project in IntelliJ, see `docs/IntelliJ IDEA Setup Guide.pdf`.
+
+## Working on the Backend
+
+This section is for developers working on the server in the `backend/` folder.
+
+### How It Works
+
+The backend is a Spring Boot app that runs on port 8081 when you run it locally. It does two jobs:
+
+1. **Generating tracks.** The code in `generation/` builds a random looping track on a grid, then places obstacles on the straight parts of the road. The first few tiles are kept clear so cars don't spawn on top of an obstacle.
+2. **Running multiplayer.** The code in `multiplayer/` handles lobbies and races. Players connect over a WebSocket at `/KOTR`, and the server passes each player's position and events on to everyone else in their lobby.
+
+The main files are:
+
+- `GameWebSocketHandler.java` - handles every multiplayer message (creating and joining lobbies, the countdown, and race updates)
+- `Lobby.java` - keeps track of the players in one lobby a who has finished or crashed
+- `LobbyManager.java` - keeps a list of all the open lobbies
+- `GameMapGenerator.java` - creates a new map with a track and obstacles
+- `HealthController.java` and `GameMapController.java` - the regular web endpoints
