@@ -63,22 +63,3 @@ On Windows, use `gradlew.bat` instead of `./gradlew`.
 To test multiplayer by yourself, open the game in two browser tabs. Each tab counts as a separate player.
 
 For help setting up the project in IntelliJ, see `docs/IntelliJ IDEA Setup Guide.pdf`.
-
-## Working on the Backend
-
-This section is for developers working on the server in the `backend/` folder.
-
-### How It Works
-
-The backend is a Spring Boot app that runs on port 8081 when you run it locally. It does two jobs:
-
-1. **Generating tracks.** The code in `generation/` builds a random looping track on a grid, then places obstacles on the straight parts of the road. The first few tiles are kept clear so cars don't spawn on top of an obstacle.
-2. **Running multiplayer.** The code in `multiplayer/` handles lobbies and races. Players connect over a WebSocket at `/KOTR`, and the server passes each player's position and events on to everyone else in their lobby.
-
-The main files are:
-
-- `GameWebSocketHandler.java` - handles every multiplayer message (creating and joining lobbies, the countdown, and race updates)
-- `Lobby.java` - keeps track of the players in one lobby a who has finished or crashed
-- `LobbyManager.java` - keeps a list of all the open lobbies
-- `GameMapGenerator.java` - creates a new map with a track and obstacles
-- `HealthController.java` and `GameMapController.java` - the regular web endpoints
